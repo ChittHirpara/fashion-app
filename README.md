@@ -36,6 +36,7 @@ ReWear AI is an AI-powered personal fashion stylist and digital wardrobe applica
 - **HTTP Client**: `axios` with automatic Bearer token interceptor and multipart upload support
 - **Animation**: [React Native Reanimated v4](https://docs.swmansion.com/react-native-reanimated/)
 - **Notifications**: `expo-notifications` (Local scheduling & reminders without remote push server dependency)
+- **Geolocation**: `expo-location` (GPS coordinate detection with manual city search fallback)
 - **Gradients**: `expo-linear-gradient` (Editorial photography scrims)
 - **Typography Packages**: `@expo-google-fonts/cormorant-garamond` & `@expo-google-fonts/dm-sans`
 - **Iconography**: [Lucide React Native](https://lucide.dev/) + `react-native-svg`
@@ -49,6 +50,8 @@ ReWear AI is an AI-powered personal fashion stylist and digital wardrobe applica
 - **AI Vision / Clothing Recognition**: Google Gen AI SDK (`@google/genai`, `gemini-2.5-flash`)
 - **AI Outfit Styling Engine**: Gemini 2.5 Flash + Resilient Algorithmic Capsule Harmonizer
 - **AI Personal Stylist Chat Engine**: Context-aware Gemini 2.5 Flash + Rule-based Conversational Fallback
+- **Live Weather & Geocoding Service**: Open-Meteo Forecast & Geocoding Live APIs with 15-minute in-memory caching
+- **Weather Styling Rules Engine**: Temperature tiering, rain risk mitigation, and wind resilience algorithms
 - **File Uploads**: `multer` memory storage (10MB limit with strict MIME validation)
 - **Authentication**: JWT (`jsonwebtoken`) + `bcryptjs` password hashing
 - **Security**: CORS, cross-user garment ID verification, user-isolated chat sessions
@@ -70,6 +73,7 @@ fashion-app/
 │   │   └── [id].tsx            # Phase 04: Detail screen with wear counter, edit & delete
 │   ├── outfit/                 # Phase 05: Outfit detail route group
 │   │   └── [id].tsx            # Phase 05: Detailed look view with wear logging & constituent pieces
+│   ├── weather-style.tsx       # Phase 08: Live meteorological styling dashboard & 7-day outlook
 │   ├── (auth)/                 # Authentication route group
 │   │   ├── _layout.tsx
 │   │   ├── sign-in.tsx         # Login screen
@@ -229,6 +233,16 @@ fashion-app/
 | `PATCH` | `/api/planner/:id/status` | Protected | Update status (`planned`, `worn`, `skipped`); confirms wear & increments garment wearCount |
 | `GET` | `/api/planner/history` | Protected | Get wear chronology & frequently worn outfit rankings (supports `?occasion=...`) |
 
+### Weather & Meteorological Styling Endpoints (Phase 08)
+
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/weather/current` | Public | Live current weather & normalized metrics from Open-Meteo with caching |
+| `GET` | `/api/weather/forecast` | Public | 7-day weather forecast (highs, lows, rain probability, WMO condition) |
+| `GET` | `/api/weather/search` | Public | Global city geocoding search for manual location selection (`?q=...`) |
+| `POST` | `/api/outfits/weather-recommendations` | Protected | Curate weather-calibrated looks from authentic wardrobe pieces |
+| `POST` | `/api/weather/suitability-check` | Protected | Evaluate meteorological suitability of a scheduled outfit against a forecast date |
+
 ---
 
 ## Running the Backend & Tests
@@ -237,7 +251,7 @@ fashion-app/
 cd backend
 npm install
 
-# Run all 52 backend integration tests (9 Auth + 12 Wardrobe + 10 Outfit + 10 Stylist + 11 Planner)
+# Run all 64 backend integration tests (9 Auth + 12 Wardrobe + 10 Outfit + 10 Stylist + 11 Planner + 12 Weather)
 npm test
 
 # Run individual test suites
@@ -246,6 +260,7 @@ npm run test:wardrobe
 npm run test:outfit
 npm run test:stylist
 npm run test:planner
+npm run test:weather
 
 # Start backend server (port 5000)
 npm start
@@ -356,4 +371,15 @@ npx expo export --platform web
   - [x] Frequently worn outfits ranking and chronological wear timeline with occasion filtering
   - [x] Local notification reminders via `expo-notifications` with graceful permissions handling
   - [x] 52/52 automated backend integration tests passed (9 Auth + 12 Wardrobe + 10 Outfit + 10 Stylist + 11 Planner)
+  - [x] Zero TypeScript errors and verified Android and Web production exports
+- [x] **Phase 08: Weather-Based Smart Styling & Meteorological Dashboard**
+  - [x] Premium Weather & Style Screen (`app/weather-style.tsx`) with real-time temperature, condition badge, feels-like, highs/lows, rain risk, wind, humidity, sunrise/sunset
+  - [x] Live Open-Meteo API integration (Forecast & Geocoding) with 15-minute in-memory caching and input coordinate validation
+  - [x] Current location detection via `expo-location` with graceful permission denial fallback to global fashion capitals
+  - [x] Interactive global city search modal with geocoding autocomplete
+  - [x] Modular backend weather service (`GET /api/weather/current`, `GET /api/weather/forecast`, `GET /api/weather/search`)
+  - [x] Intelligent weather-fashion rules engine (Hot, Warm, Cool, Cold tiers, rain mitigation, wind anchoring)
+  - [x] Weather-based outfit curation (`POST /api/outfits/weather-recommendations`) using authentic user-owned wardrobe pieces only (zero hallucinated items)
+  - [x] Weather-aware outfit planner integration with live forecast badges on calendar dates, rain/cold weather warnings, and direct links
+  - [x] 64/64 automated backend integration tests passed (9 Auth + 12 Wardrobe + 10 Outfit + 10 Stylist + 11 Planner + 12 Weather)
   - [x] Zero TypeScript errors and verified Android and Web production exports

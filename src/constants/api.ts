@@ -58,5 +58,12 @@ export const API_CONFIG = {
       STATUS: (id: string) => `/planner/${id}/status`,
       HISTORY: '/planner/history',
     },
+    WEATHER: {
+      CURRENT: '/weather/current',
+      FORECAST: '/weather/forecast',
+      SEARCH: '/weather/search',
+      RECOMMENDATIONS: '/outfits/weather-recommendations',
+      SUITABILITY: '/weather/suitability-check',
+    },
   },
 } as const;

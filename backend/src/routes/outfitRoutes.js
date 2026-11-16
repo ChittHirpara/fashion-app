@@ -9,6 +9,7 @@ const {
   deleteOutfit,
   markOutfitWorn,
 } = require('../controllers/outfitController');
+const { getWeatherOutfitRecommendations } = require('../controllers/weatherController');
 
 const router = express.Router();
 
@@ -17,6 +18,9 @@ router.use(protect);
 
 // Generate outfit recommendations from authentic wardrobe
 router.post('/generate', generateOutfits);
+
+// Weather-based outfit recommendations
+router.post('/weather-recommendations', getWeatherOutfitRecommendations);
 
 // Save and list outfits
 router.post('/', saveOutfit);

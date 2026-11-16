@@ -18,6 +18,7 @@ import {
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  AlertTriangle,
   Award,
   Bell,
   Calendar as CalendarIcon,
@@ -29,6 +30,7 @@ import {
   Plus,
   RotateCcw,
   Sparkles,
+  Sun,
   Tag,
   Trash2,
   X,
@@ -43,6 +45,7 @@ import {
   apiUpdateScheduleStatus,
 } from '../../src/services/plannerService';
 import { apiGetSavedOutfits } from '../../src/services/outfitService';
+import { apiGetForecast } from '../../src/services/weatherService';
 import {
   scheduleOutfitReminder,
   cancelOutfitReminder,
@@ -53,6 +56,7 @@ import {
   WearHistoryItem,
   FrequentlyWornOutfit,
 } from '../../src/types/planner';
+import { ForecastDay } from '../../src/types/weather';
 import { Outfit } from '../../src/types/outfit';
 import { ClothingItem } from '../../src/types/wardrobe';
 import {
@@ -157,6 +161,7 @@ export default function PlannerScreen() {
   const [schedules, setSchedules] = useState<OutfitSchedule[]>([]);
   const [loadingSchedules, setLoadingSchedules] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
+  const [forecastMap, setForecastMap] = useState<Map<string, ForecastDay>>(new Map());
 
   // Wear History State
   const [historyOccasion, setHistoryOccasion] = useState<string>('All');
@@ -199,6 +204,18 @@ export default function PlannerScreen() {
       const res = await apiGetSchedules();
       if (res.success) {
         setSchedules(res.schedules);
+      }
+
+      // Fetch 7-day live weather forecast for planner calendar
+      try {
+        const fRes = await apiGetForecast();
+        if (fRes.success && fRes.forecast) {
+          const map = new Map<string, ForecastDay>();
+          fRes.forecast.forEach((f) => map.set(f.date, f));
+          setForecastMap(map);
+        }
+      } catch (fErr) {
+        console.warn('[Planner] Weather forecast retrieval error:', fErr);
       }
     } catch (err) {
       console.warn('[Planner] Error loading schedules:', err);
@@ -594,6 +611,56 @@ export default function PlannerScreen() {
     return outfit.name || 'Curated Ensemble';
   };
 
+  // Helper to check forecast suitability for planned looks
+  const checkOutfitWeatherSuitability = (
+    outfit: Outfit | string | null | undefined,
+    forecastDay?: ForecastDay
+  ) => {
+    if (!forecastDay || !outfit || typeof outfit === 'string' || !outfit.clothingItems) {
+      return null;
+    }
+    const garments = outfit.clothingItems
+      .map((ci) => (typeof ci.clothingItemId === 'object' ? ci.clothingItemId : null))
+      .filter(Boolean) as ClothingItem[];
+
+    const hasOuterwear = garments.some((g) => (g.category || '').toLowerCase() === 'outerwear');
+    const hasWarmKnit = garments.some((g) => {
+      const text = `${g.name || ''} ${g.subcategory || ''}`.toLowerCase();
+      return text.includes('sweater') || text.includes('knit') || text.includes('wool') || text.includes('cashmere');
+    });
+    const hasOpenShoes = garments.some((g) => {
+      const text = `${g.name || ''} ${g.subcategory || ''}`.toLowerCase();
+      return text.includes('sandal') || text.includes('slide') || text.includes('open');
+    });
+
+    if (forecastDay.rainProbability >= 40) {
+      if (!hasOuterwear) {
+        return {
+          type: 'warning',
+          text: `Rain forecast (${forecastDay.rainProbability}%) — Consider carrying an umbrella or trench coat.`,
+        };
+      }
+      if (hasOpenShoes) {
+        return {
+          type: 'warning',
+          text: `Rain forecast (${forecastDay.rainProbability}%) — Swap open footwear for closed leather shoes.`,
+        };
+      }
+    }
+
+    if (forecastDay.tempMax < 12 && !hasOuterwear && !hasWarmKnit) {
+      return {
+        type: 'warning',
+        text: `Cold forecast (${forecastDay.tempMax}°C) — We recommend layering with an overcoat.`,
+      };
+    }
+
+    return {
+      type: 'optimal',
+      text: `Calibrated for ${forecastDay.tempMax}°C • ${forecastDay.condition}`,
+    };
+  };
+
   return (
     <View style={styles.container}>
       <ScrollView
@@ -617,6 +684,20 @@ export default function PlannerScreen() {
           <Text style={styles.headerDescription}>
             Curate what you wear, organize upcoming moments, and build an intentional wardrobe diary.
           </Text>
+
+          {/* Weather & Style Link Banner */}
+          <Pressable
+            style={styles.plannerWeatherBanner}
+            onPress={() => router.push('/weather-style')}
+          >
+            <View style={styles.plannerWeatherBannerLeft}>
+              <Sun size={14} color={colors.accentDark} style={{ marginRight: 6 }} />
+              <Text style={styles.plannerWeatherBannerText}>
+                Live Weather & Style • Meteorological forecasts & styling
+              </Text>
+            </View>
+            <ChevronRight size={14} color={colors.accentDark} />
+          </Pressable>
         </View>
 
         {/* VIEW MODE SELECTOR (MONTH / WEEK / HISTORY) */}
@@ -778,11 +859,25 @@ export default function PlannerScreen() {
             {/* Selected Date Summary & Planned Looks */}
             <View style={styles.selectedDateSection}>
               <View style={styles.selectedDateHeader}>
-                <View>
+                <View style={{ flex: 1, paddingRight: spacing.sm }}>
                   <Text style={styles.selectedDateKicker}>SELECTED DATE</Text>
                   <Text style={styles.selectedDateTitle}>
                     {formatDisplayDate(selectedDateKey)}
                   </Text>
+                  {/* Weather forecast indicator for this date */}
+                  {forecastMap.get(selectedDateKey) ? (
+                    <View style={styles.selectedDateForecastBadge}>
+                      <Sun size={12} color={colors.accentDark} style={{ marginRight: 4 }} />
+                      <Text style={styles.selectedDateForecastText}>
+                        {forecastMap.get(selectedDateKey)!.tempMax}°C / {forecastMap.get(selectedDateKey)!.tempMin}°C • {forecastMap.get(selectedDateKey)!.condition}
+                        {forecastMap.get(selectedDateKey)!.rainProbability >= 20 ? ` (${forecastMap.get(selectedDateKey)!.rainProbability}% rain)` : ''}
+                      </Text>
+                    </View>
+                  ) : (
+                    <Text style={styles.selectedDateForecastPending}>
+                      Beyond 7-day live forecast horizon
+                    </Text>
+                  )}
                 </View>
                 <Pressable
                   style={styles.planDateButton}
@@ -891,6 +986,37 @@ export default function PlannerScreen() {
                       >
                         <Text style={styles.scheduleOutfitTitle}>{outfitTitle}</Text>
                       </Pressable>
+
+                      {/* Weather Suitability Advisory */}
+                      {(() => {
+                        const advisory = checkOutfitWeatherSuitability(
+                          schedule.outfitId,
+                          forecastMap.get(selectedDateKey)
+                        );
+                        if (!advisory) return null;
+                        return (
+                          <View
+                            style={[
+                              styles.weatherAdvisoryPill,
+                              advisory.type === 'warning' && styles.weatherAdvisoryWarning,
+                            ]}
+                          >
+                            {advisory.type === 'warning' ? (
+                              <AlertTriangle size={12} color={colors.warning} style={{ marginRight: 5 }} />
+                            ) : (
+                              <Sun size={12} color={colors.accentDark} style={{ marginRight: 5 }} />
+                            )}
+                            <Text
+                              style={[
+                                styles.weatherAdvisoryText,
+                                advisory.type === 'warning' && styles.weatherAdvisoryTextWarning,
+                              ]}
+                            >
+                              {advisory.text}
+                            </Text>
+                          </View>
+                        );
+                      })()}
 
                       {/* Notes & Reminder details */}
                       {schedule.notes ? (
@@ -1080,6 +1206,16 @@ export default function PlannerScreen() {
                       {dayItem.isToday && (
                         <View style={styles.todayBadge}>
                           <Text style={styles.todayBadgeText}>TODAY</Text>
+                        </View>
+                      )}
+
+                      {/* Live forecast pill if available for this day */}
+                      {forecastMap.get(dayItem.key) && (
+                        <View style={styles.weekForecastPill}>
+                          <Sun size={11} color={colors.accentDark} style={{ marginRight: 3 }} />
+                          <Text style={styles.weekForecastText}>
+                            {forecastMap.get(dayItem.key)!.tempMax}°
+                          </Text>
                         </View>
                       )}
 
@@ -1624,6 +1760,30 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.bodySmall,
     color: colors.secondaryText,
     lineHeight: 20,
+    marginBottom: spacing.xs,
+  },
+  plannerWeatherBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: borderRadius.full,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    marginTop: spacing.sm,
+    ...shadows.subtle,
+  },
+  plannerWeatherBannerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  plannerWeatherBannerText: {
+    fontFamily: fonts.sans.medium,
+    fontSize: fontSizes.caption,
+    color: colors.primaryText,
+    letterSpacing: letterSpacing.wide,
   },
 
   /* Mode Switcher Tabs */
@@ -1815,6 +1975,23 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.h3,
     color: colors.primaryText,
   },
+  selectedDateForecastBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  selectedDateForecastText: {
+    fontFamily: fonts.sans.medium,
+    fontSize: fontSizes.caption,
+    color: colors.accentDark,
+  },
+  selectedDateForecastPending: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 10,
+    color: colors.secondaryText,
+    marginTop: 2,
+    fontStyle: 'italic',
+  },
   planDateButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1952,6 +2129,29 @@ const styles = StyleSheet.create({
     color: colors.primaryText,
     marginTop: 2,
     marginBottom: 6,
+  },
+  weatherAdvisoryPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.accentSubtle,
+    borderRadius: borderRadius.sm,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    marginBottom: spacing.xs,
+  },
+  weatherAdvisoryWarning: {
+    backgroundColor: colors.warningSubtle,
+  },
+  weatherAdvisoryText: {
+    fontFamily: fonts.sans.medium,
+    fontSize: fontSizes.caption,
+    color: colors.accentDark,
+    flex: 1,
+    lineHeight: 16,
+  },
+  weatherAdvisoryTextWarning: {
+    color: colors.warning,
+    fontFamily: fonts.sans.bold,
   },
   notesRow: {
     flexDirection: 'row',
@@ -2146,6 +2346,19 @@ const styles = StyleSheet.create({
     fontSize: 9,
     color: colors.accentDark,
     letterSpacing: letterSpacing.wide,
+  },
+  weekForecastPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.secondaryBackground,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: borderRadius.sm,
+  },
+  weekForecastText: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 9,
+    color: colors.accentDark,
   },
   quickAddWeekButton: {
     width: 28,

@@ -7,3 +7,5 @@ export * from './outfitService';
 export * from './stylistService';
 export * from './plannerService';
 export * from './notificationService';
+export * from './locationService';
+export * from './weatherService';

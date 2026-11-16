@@ -9,6 +9,7 @@ const wardrobeRoutes = require('./routes/wardrobeRoutes');
 const outfitRoutes = require('./routes/outfitRoutes');
 const stylistRoutes = require('./routes/stylistRoutes');
 const plannerRoutes = require('./routes/plannerRoutes');
+const weatherRoutes = require('./routes/weatherRoutes');
 
 const app = express();
 
@@ -37,6 +38,7 @@ app.use('/api/wardrobe', wardrobeRoutes);
 app.use('/api/outfits', outfitRoutes);
 app.use('/api/stylist', stylistRoutes);
 app.use('/api/planner', plannerRoutes);
+app.use('/api/weather', weatherRoutes);
 
 // 404 Route Handler
 app.use((req, res) => {

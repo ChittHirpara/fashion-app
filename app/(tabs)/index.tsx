@@ -21,6 +21,8 @@ import {
   Shirt,
   Heart,
   LogOut,
+  Sun,
+  ArrowRight,
 } from 'lucide-react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
@@ -210,6 +212,20 @@ export default function WardrobeScreen() {
             />
           </View>
         </View>
+
+        {/* Weather & Style Pill Banner */}
+        <Pressable
+          style={styles.weatherBanner}
+          onPress={() => router.push('/weather-style')}
+        >
+          <View style={styles.weatherBannerLeft}>
+            <Sun size={15} color={colors.accentDark} style={{ marginRight: 6 }} />
+            <Text style={styles.weatherBannerText}>
+              Weather & Style • Meteorological fashion guidance
+            </Text>
+          </View>
+          <ArrowRight size={13} color={colors.accentDark} />
+        </Pressable>
 
         {/* Heading & Add Piece Button */}
         <View style={styles.titleRow}>
@@ -550,5 +566,28 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.bodySmall,
     color: colors.secondaryText,
     marginTop: 12,
+  },
+  weatherBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: borderRadius.full,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 9,
+    marginBottom: spacing.md,
+    ...shadows.subtle,
+  },
+  weatherBannerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  weatherBannerText: {
+    fontFamily: fonts.sans.medium,
+    fontSize: fontSizes.caption,
+    color: colors.primaryText,
+    letterSpacing: letterSpacing.wide,
   },
 });
