@@ -1,7 +1,7 @@
 const { GoogleGenAI } = require('@google/genai');
 const { VALID_CATEGORIES } = require('../models/ClothingItem');
 
-const SYSTEM_INSTRUCTION = `You are an expert luxury fashion stylist and digital wardrobe cataloger.
+const CLOTHING_SYSTEM_INSTRUCTION = `You are an expert luxury fashion stylist and digital wardrobe cataloger.
 Analyze the provided clothing item photograph with high precision and return ONLY a valid JSON object matching this exact schema:
 {
   "name": "concise editorial item name, e.g. 'Oversized Linen Shirt' or 'Tailored Pleated Trousers'",
@@ -95,11 +95,11 @@ const analyzeClothingImage = async (imageBuffer, mimetype = 'image/jpeg') => {
         {
           role: 'user',
           parts: [
-            { text: SYSTEM_INSTRUCTION },
+            { text: CLOTHING_SYSTEM_INSTRUCTION },
             {
               inlineData: {
-                mimeType: mimetype,
                 data: imageBuffer.toString('base64'),
+                mimeType: mimetype,
               },
             },
           ],
@@ -107,32 +107,115 @@ const analyzeClothingImage = async (imageBuffer, mimetype = 'image/jpeg') => {
       ],
     });
 
-    const responseText = response.text;
-    const parsedData = parseCleanJSON(responseText);
-    const normalized = normalizeAnalysis(parsedData);
-
+    const parsed = parseCleanJSON(response.text);
     return {
-      ...normalized,
+      ...normalizeAnalysis(parsed),
       isAiGenerated: true,
     };
   } catch (error) {
-    console.error('[Gemini] Error analyzing clothing image:', error.message);
-    // Graceful fallback so upload / add flow is never blocked
+    console.error('[Gemini] Vision Analysis Error:', error.message);
+    // Graceful fallback if Gemini quota is exceeded or processing fails
     return {
       name: 'Curated Fashion Piece',
       category: 'tops',
-      subcategory: 'shirt',
+      subcategory: 'piece',
       primaryColor: 'neutral',
       secondaryColors: [],
       pattern: 'solid',
-      occasions: ['casual', 'everyday'],
-      styleTags: ['minimalist', 'timeless'],
+      occasions: ['casual'],
+      styleTags: ['classic'],
       isAiGenerated: false,
-      aiError: error.message,
     };
+  }
+};
+
+/**
+ * Generate outfit combinations with Gemini 2.5 Flash using authentic wardrobe items
+ * @param {object} params
+ * @param {Array} params.candidateItems - Array of actual items from user's MongoDB
+ * @param {object} params.preferences - Styling preferences (occasion, style, mood, colors, etc.)
+ * @returns {Promise<Array>} Array of raw outfit combinations from Gemini
+ */
+const generateOutfitsWithGemini = async ({ candidateItems, preferences = {} }) => {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    console.warn('[Gemini] GEMINI_API_KEY not set in environment. Using algorithmic styling engine.');
+    return null;
+  }
+
+  const candidateMetadata = candidateItems.map((item) => ({
+    id: String(item._id),
+    name: item.name,
+    category: item.category,
+    subcategory: item.subcategory,
+    primaryColor: item.primaryColor,
+    secondaryColors: item.secondaryColors,
+    pattern: item.pattern,
+    occasions: item.occasions,
+    styleTags: item.styleTags,
+  }));
+
+  const prompt = `You are an elite haute-couture personal stylist and capsule wardrobe consultant for ReWear AI.
+Given the user's authentic digital wardrobe items, curate up to 3 distinct, high-fashion outfit combinations tailored specifically for:
+- Occasion: ${preferences.occasion || 'Everyday'}
+- Style Aesthetic: ${preferences.style || 'Minimalist'}
+- Mood: ${preferences.mood || 'Effortless'}
+- Weather: ${preferences.weather || 'Mild'}
+- Preferred Colors: ${preferences.preferredColors && preferences.preferredColors.length > 0 ? preferences.preferredColors.join(', ') : 'Any'}
+
+AVAILABLE WARDROBE CANDIDATE ITEMS:
+${JSON.stringify(candidateMetadata, null, 2)}
+
+CRITICAL STYLING RULES:
+1. You MUST ONLY pick items from the provided list. Every 'clothingItemId' in your response must exactly match one of the candidate IDs. NEVER invent or fabricate IDs.
+2. A valid outfit MUST contain either:
+   - One 'top' AND one 'bottom', OR
+   - One 'dress'.
+   Optionally include one 'shoes', one 'outerwear', and one 'accessories' from the list if available and harmonious.
+3. Return up to 3 distinct outfits with unique names, styling tips, and color harmony insights.
+4. Output ONLY a valid JSON object matching this schema:
+{
+  "outfits": [
+    {
+      "name": "Editorial Outfit Name, e.g. 'Quiet Luxury Silhouette'",
+      "description": "Editorial explanation of the outfit harmony and why it fits the occasion",
+      "style": "${preferences.style || 'Minimalist'}",
+      "occasion": "${preferences.occasion || 'Everyday'}",
+      "mood": "${preferences.mood || 'Effortless'}",
+      "items": [
+        { "clothingItemId": "EXACT_ID_FROM_CANDIDATE_LIST", "role": "top" },
+        { "clothingItemId": "EXACT_ID_FROM_CANDIDATE_LIST", "role": "bottom" },
+        { "clothingItemId": "EXACT_ID_FROM_CANDIDATE_LIST", "role": "shoes" }
+      ],
+      "colorHarmony": "Description of color balance",
+      "stylingTips": ["Actionable styling tip 1", "Actionable styling tip 2"],
+      "matchScore": 92
+    }
+  ]
+}
+Output pure JSON only. Do not include markdown fences or extraneous text.`;
+
+  try {
+    const ai = new GoogleGenAI({ apiKey });
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: prompt,
+    });
+
+    const parsed = parseCleanJSON(response.text);
+    if (parsed && Array.isArray(parsed.outfits)) {
+      return parsed.outfits;
+    }
+    return null;
+  } catch (error) {
+    console.warn('[Gemini] Outfit generation error:', error.message);
+    return null;
   }
 };
 
 module.exports = {
   analyzeClothingImage,
+  generateOutfitsWithGemini,
+  parseCleanJSON,
+  normalizeAnalysis,
 };

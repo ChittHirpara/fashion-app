@@ -28,7 +28,7 @@ ReWear AI is an AI-powered personal fashion stylist and digital wardrobe applica
 
 ### Mobile Frontend
 - **Framework**: [React Native](https://reactnative.dev/) with [Expo SDK 58](https://expo.dev/)
-- **Routing**: [Expo Router v58](https://docs.expo.dev/router/introduction/) (File-based navigation)
+- **Routing**: [Expo Router v58](https://docs.expo.dev/router/introduction/) (File-based tabs and stacks)
 - **Language**: [TypeScript](https://www.typescriptlang.org/) (Strict mode)
 - **Image Picker & Camera**: `expo-image-picker`
 - **Secure Token Storage**: `expo-secure-store` (Hardware-backed encrypted storage for JWT)
@@ -45,10 +45,11 @@ ReWear AI is an AI-powered personal fashion stylist and digital wardrobe applica
 - **Web Framework**: Express.js
 - **Database**: MongoDB (Atlas or Local via Mongoose ODM)
 - **Image Storage**: Cloudinary with seamless local filesystem fallback (`/uploads`)
-- **AI Vision / Clothing Recognition**: Google Gen AI SDK (`@google/genai`, `gemini-2.5-flash`) with schema normalization & heuristic fallback
+- **AI Vision / Clothing Recognition**: Google Gen AI SDK (`@google/genai`, `gemini-2.5-flash`)
+- **AI Outfit Styling Engine**: Gemini 2.5 Flash + Resilient Algorithmic Capsule Harmonizer
 - **File Uploads**: `multer` memory storage (10MB limit with strict MIME validation)
 - **Authentication**: JWT (`jsonwebtoken`) + `bcryptjs` password hashing
-- **Security**: CORS, environment variables, centralized error handling
+- **Security**: CORS, cross-user garment ID verification, centralized error handling
 
 ---
 
@@ -65,63 +66,52 @@ fashion-app/
 │   ├── add-clothing.tsx        # Phase 04: Camera/Gallery upload + Gemini AI recognition
 │   ├── clothing/               # Phase 04: Clothing detail route group
 │   │   └── [id].tsx            # Phase 04: Detail screen with wear counter, edit & delete
+│   ├── outfit/                 # Phase 05: Outfit detail route group
+│   │   └── [id].tsx            # Phase 05: Detailed look view with wear logging & constituent pieces
 │   ├── (auth)/                 # Authentication route group
 │   │   ├── _layout.tsx
-│   │   ├── sign-in.tsx         # Phase 03: Login screen
-│   │   ├── sign-up.tsx         # Phase 03: Signup screen
-│   │   └── forgot-password.tsx # Phase 03: Password recovery screen
+│   │   ├── sign-in.tsx         # Login screen
+│   │   ├── sign-up.tsx         # Signup screen
+│   │   └── forgot-password.tsx # Password recovery screen
 │   └── (tabs)/                 # Main application tab group
-│       ├── _layout.tsx
-│       └── index.tsx           # Phase 04: Digital Wardrobe dashboard (2-col grid, search, filter)
+│       ├── _layout.tsx         # Phase 05: Luxury bottom navigation tabs
+│       ├── index.tsx           # Digital Wardrobe dashboard (2-col grid, search, filter)
+│       ├── outfits.tsx         # Phase 05: AI Outfit Generator & recommendations
+│       └── saved-outfits.tsx   # Phase 05: Saved Looks collection with wear & favorite actions
 │
 ├── src/                        # Modular application source
 │   ├── components/
-│   │   ├── common/             # Reusable UI primitives
-│   │   │   ├── PrimaryButton.tsx
-│   │   │   ├── SecondaryButton.tsx
-│   │   │   ├── ScreenContainer.tsx
-│   │   │   ├── SectionHeader.tsx
-│   │   │   ├── CustomIconButton.tsx
-│   │   │   └── InputField.tsx  # Editorial input with password toggle & validation
-│   │   ├── cards/              # Card variants
-│   │   │   ├── PremiumCard.tsx
-│   │   │   └── ClothingCard.tsx# Phase 04: Editorial clothing card with favorite toggle & wear badge
+│   │   ├── common/             # Reusable UI primitives (Buttons, Containers, Inputs)
+│   │   ├── cards/              # ClothingCard, PremiumCard
 │   │   └── navigation/         # Navigation components
 │   │
 │   ├── constants/              # Application, brand, and API constants
 │   │   ├── brand.ts
-│   │   ├── api.ts              # Configurable API base URL & wardrobe endpoint paths
+│   │   ├── api.ts              # Configurable API base URL & wardrobe/outfit endpoint paths
 │   │   └── index.ts
 │   │
 │   ├── context/                # Application state contexts
 │   │   └── AuthContext.tsx     # Session restoration, login, register, logout
 │   │
 │   ├── hooks/                  # Custom React hooks
-│   │   ├── useAppTheme.ts
-│   │   └── index.ts
+│   │   └── useAppTheme.ts
 │   │
 │   ├── services/               # API, storage & network services
 │   │   ├── api.ts              # Axios instance with request/response interceptors
 │   │   ├── authService.ts      # Authentication & user profile API calls
-│   │   ├── wardrobeService.ts  # Phase 04: Digital wardrobe CRUD, AI analyze & wear tracking
+│   │   ├── wardrobeService.ts  # Wardrobe CRUD, AI analyze & wear tracking
+│   │   ├── outfitService.ts    # Phase 05: Outfit generation, save, favorite, wear logging
 │   │   ├── tokenStorage.ts     # Expo SecureStore encrypted JWT storage
 │   │   ├── onboardingStorage.ts# AsyncStorage onboarding persistence
 │   │   └── index.ts
 │   │
-│   ├── theme/                  # Global design tokens
-│   │   ├── colors.ts
-│   │   ├── typography.ts
-│   │   ├── spacing.ts
-│   │   ├── borderRadius.ts
-│   │   ├── shadows.ts
-│   │   ├── layout.ts
-│   │   └── index.ts
-│   │
+│   ├── theme/                  # Global design tokens (colors, typography, spacing, shadows)
 │   └── types/                  # Shared TypeScript declarations
 │       ├── theme.ts
 │       ├── navigation.ts
-│       ├── auth.ts             # User, Credentials, and Profile interfaces
-│       ├── wardrobe.ts         # Phase 04: ClothingItem, Category, AnalyzeResponse
+│       ├── auth.ts
+│       ├── wardrobe.ts
+│       ├── outfit.ts           # Phase 05: Outfit, OutfitItem, GenerateOutfitRequest
 │       └── index.ts
 │
 ├── backend/                    # Node.js Express & MongoDB API
@@ -129,30 +119,35 @@ fashion-app/
 │   ├── package.json
 │   ├── server.js               # Entry point
 │   ├── src/
-│   │   ├── app.js              # Express app setup, CORS, static /uploads, and route mounting
+│   │   ├── app.js              # Express app setup, CORS, static /uploads, route mounting
 │   │   ├── config/
 │   │   │   ├── db.js           # Mongoose MongoDB connection
 │   │   │   └── cloudinary.js   # Cloudinary storage config with local filesystem fallback
 │   │   ├── controllers/
 │   │   │   ├── authController.js     # register, login, forgotPassword, getMe
 │   │   │   ├── userController.js     # getProfile, updateProfile
-│   │   │   └── wardrobeController.js # Phase 04: analyze, create, list, get, update, delete, favorite, wear
+│   │   │   ├── wardrobeController.js # analyze, create, list, get, update, delete, favorite, wear
+│   │   │   └── outfitController.js   # Phase 05: generate, save, list, get, favorite, delete, wear
 │   │   ├── middleware/
 │   │   │   ├── authMiddleware.js     # JWT Bearer token protection
 │   │   │   ├── uploadMiddleware.js   # Multer multipart memory storage middleware
 │   │   │   └── errorHandler.js       # Centralized error handler
 │   │   ├── models/
 │   │   │   ├── User.js         # Mongoose User model with style profile & bcrypt
-│   │   │   └── ClothingItem.js # Phase 04: Mongoose ClothingItem model with wear & favorite fields
+│   │   │   ├── ClothingItem.js # Mongoose ClothingItem model
+│   │   │   └── Outfit.js       # Phase 05: Mongoose Outfit model
 │   │   ├── routes/
 │   │   │   ├── authRoutes.js
 │   │   │   ├── userRoutes.js
-│   │   │   └── wardrobeRoutes.js # Phase 04: Wardrobe REST routes
+│   │   │   ├── wardrobeRoutes.js
+│   │   │   └── outfitRoutes.js # Phase 05: Outfit REST routes
 │   │   └── services/
-│   │       └── geminiService.js# Phase 04: Gemini 2.5 Flash clothing vision analysis
+│   │       ├── geminiService.js# Gemini 2.5 Flash vision & outfit curation
+│   │       └── outfitEngine.js # Phase 05: Sufficiency checks, AI validation, and styling engine
 │   └── tests/
 │       ├── authTest.js         # Automated auth integration test suite (9 test cases)
-│       └── wardrobeTest.js     # Phase 04: Automated wardrobe integration test suite (12 test cases)
+│       ├── wardrobeTest.js     # Automated wardrobe integration test suite (12 test cases)
+│       └── outfitTest.js       # Phase 05: Automated outfit integration test suite (10 test cases)
 │
 ├── .env.example                # Mobile environment template
 ├── app.json                    # Expo configuration
@@ -176,7 +171,7 @@ fashion-app/
 | `GET` | `/api/users/profile` | Protected | Fetch personalized style profile |
 | `GET` | `/api/health` | Public | API health check |
 
-### Digital Wardrobe Endpoints (Phase 04)
+### Digital Wardrobe Endpoints
 
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
@@ -189,49 +184,36 @@ fashion-app/
 | `PATCH` | `/api/wardrobe/:id/favorite` | Protected | Toggle favorite status |
 | `PATCH` | `/api/wardrobe/:id/wear` | Protected | Record wear event (+1 count & lastWornAt timestamp) |
 
-### Running the Backend
+### Outfit Generation & Saved Looks Endpoints (Phase 05)
+
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/outfits/generate` | Protected | Curate 3 outfit combinations using authentic wardrobe items via Gemini AI |
+| `POST` | `/api/outfits` | Protected | Save an outfit recommendation to MongoDB (with cross-user ID protection) |
+| `GET` | `/api/outfits` | Protected | List saved outfits for authenticated user (supports `?favorite=true`, `?occasion=...`) |
+| `GET` | `/api/outfits/:id` | Protected | Get single saved outfit with populated clothing details |
+| `POST` | `/api/outfits/:id/favorite` | Protected | Toggle favorite status of saved outfit (also accepts `PATCH`) |
+| `DELETE` | `/api/outfits/:id` | Protected | Remove saved outfit from curated looks |
+| `POST` | `/api/outfits/:id/wear` | Protected | Confirm look was worn today (+1 wearCount & lastWornAt on all constituent garments) |
+
+---
+
+## Running the Backend & Tests
 
 ```bash
 cd backend
 npm install
 
-# Run all backend integration tests (21 test cases: 9 Auth + 12 Wardrobe)
+# Run all 31 backend integration tests (9 Auth + 12 Wardrobe + 10 Outfit)
 npm test
 
-# Run wardrobe tests only
+# Run individual test suites
+npm run test:auth
 npm run test:wardrobe
+npm run test:outfit
 
-# Start the server (runs on port 5000 by default)
+# Start backend server (port 5000)
 npm start
-```
-
----
-
-## Environment Variables
-
-### Backend (`backend/.env`)
-
-```env
-PORT=5000
-MONGODB_URI=mongodb://localhost:27017/rewear_ai
-JWT_SECRET=your_jwt_secret_key_minimum_32_chars
-JWT_EXPIRES_IN=7d
-CLIENT_URL=*
-
-# Cloudinary Configuration (Optional - falls back to local /uploads if omitted)
-CLOUDINARY_CLOUD_NAME=your_cloud_name
-CLOUDINARY_API_KEY=your_api_key
-CLOUDINARY_API_SECRET=your_api_secret
-
-# Google Gemini AI Vision (Optional - falls back to intelligent heuristics if omitted)
-GEMINI_API_KEY=your_gemini_api_key
-```
-
-### Mobile App (`.env`)
-
-```env
-# Point to backend: use 10.0.2.2 for Android Emulator, localhost for iOS simulator, or your LAN IP for physical device
-EXPO_PUBLIC_API_URL=http://localhost:5000/api
 ```
 
 ---
@@ -244,7 +226,7 @@ EXPO_PUBLIC_API_URL=http://localhost:5000/api
 - npm or yarn
 - Expo Go app on iOS/Android or an emulator/simulator
 
-### Installation
+### Installation & Execution
 
 ```bash
 # Clone the repository
@@ -253,28 +235,17 @@ cd fashion-app
 
 # Install dependencies
 npm install
-```
 
-### Running the Mobile App
-
-```bash
 # Start Metro bundler with Expo interactive CLI
 npm start
 
-# Run directly on Android (connected device or Android Studio emulator)
+# Run directly on Android
 npm run android
 
-# Run on iOS simulator (macOS required)
-npm run ios
-
-# Run in Web browser
+# Run on Web
 npm run web
-```
 
-### Verification & Type Checking
-
-```bash
-# Run TypeScript compilation check
+# TypeScript typecheck
 npm run typecheck
 
 # Export Android bundle
@@ -320,6 +291,15 @@ npx expo export --platform web
   - [x] `ClothingItem` Mongoose model with ownership scoping, indexes, wear counts & timestamps
   - [x] Full REST wardrobe API (`POST`, `GET`, `GET :id`, `PUT :id`, `DELETE :id`, `PATCH :id/favorite`, `PATCH :id/wear`)
   - [x] Clothing Detail screen (`app/clothing/[id].tsx`) with hero image, wear rotation metrics, color swatches, edit modal, and delete confirmation
-  - [x] 21/21 backend integration tests passing (9 Auth + 12 Wardrobe)
+  - [x] 21/21 backend integration tests passing
+- [x] **Phase 05: AI Outfit Generation Engine & Saved Looks**
+  - [x] AI Outfit Generator UI (`app/(tabs)/outfits.tsx`) with occasion, style, mood, weather, color, and accessory preference controls
+  - [x] Mongoose `Outfit` model with constituent garment references, styling tips, color harmony, and match score
+  - [x] Gemini 2.5 Flash outfit generation prompting with strict candidate ID validation and category compatibility rules
+  - [x] Resilient Algorithmic Capsule Styling fallback when AI is unavailable or produces malformed combinations
+  - [x] Strict cross-user garment ID protection (403 Forbidden on hijacked items)
+  - [x] Saved Looks screen (`app/(tabs)/saved-outfits.tsx`) with filtering, favorite toggling, and wear action
+  - [x] Detailed Outfit screen (`app/outfit/[id].tsx`) showcasing actual clothing photos, role overlays, and link to garment details
+  - [x] Garment wear rotation logging (`POST /api/outfits/:id/wear`) that increments wearCount only upon confirmed wear
+  - [x] 31/31 automated backend integration tests passed (9 Auth + 12 Wardrobe + 10 Outfit)
   - [x] Zero TypeScript errors and successful Android & Web bundle export
-- [ ] **Phase 05: AI Outfit Generation & Capsule Recommendations** (Upcoming)

@@ -6,6 +6,7 @@ const errorHandler = require('./middleware/errorHandler');
 const authRoutes = require('./routes/authRoutes');
 const userRoutes = require('./routes/userRoutes');
 const wardrobeRoutes = require('./routes/wardrobeRoutes');
+const outfitRoutes = require('./routes/outfitRoutes');
 
 const app = express();
 
@@ -31,6 +32,7 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/wardrobe', wardrobeRoutes);
+app.use('/api/outfits', outfitRoutes);
 
 // 404 Route Handler
 app.use((req, res) => {

@@ -86,6 +86,12 @@ export default function RootLayout() {
                 animation: 'slide_from_right',
               }}
             />
+            <Stack.Screen
+              name="outfit/[id]"
+              options={{
+                animation: 'slide_from_right',
+              }}
+            />
           </Stack>
         </AuthProvider>
       </SafeAreaProvider>

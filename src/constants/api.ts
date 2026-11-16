@@ -40,5 +40,12 @@ export const API_CONFIG = {
       FAVORITE: (id: string) => `/wardrobe/${id}/favorite`,
       WEAR: (id: string) => `/wardrobe/${id}/wear`,
     },
+    OUTFITS: {
+      BASE: '/outfits',
+      GENERATE: '/outfits/generate',
+      ITEM: (id: string) => `/outfits/${id}`,
+      FAVORITE: (id: string) => `/outfits/${id}/favorite`,
+      WEAR: (id: string) => `/outfits/${id}/wear`,
+    },
   },
 } as const;
