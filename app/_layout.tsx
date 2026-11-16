@@ -73,6 +73,19 @@ export default function RootLayout() {
             <Stack.Screen name="(auth)" options={{ animation: 'slide_from_right' }} />
             <Stack.Screen name="style-profile" options={{ animation: 'slide_from_right' }} />
             <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+            <Stack.Screen
+              name="add-clothing"
+              options={{
+                presentation: 'modal',
+                animation: 'slide_from_bottom',
+              }}
+            />
+            <Stack.Screen
+              name="clothing/[id]"
+              options={{
+                animation: 'slide_from_right',
+              }}
+            />
           </Stack>
         </AuthProvider>
       </SafeAreaProvider>

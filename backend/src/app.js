@@ -1,9 +1,11 @@
 const express = require('express');
 const cors = require('cors');
+const path = require('path');
 const errorHandler = require('./middleware/errorHandler');
 
 const authRoutes = require('./routes/authRoutes');
 const userRoutes = require('./routes/userRoutes');
+const wardrobeRoutes = require('./routes/wardrobeRoutes');
 
 const app = express();
 
@@ -11,6 +13,9 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+// Serve static uploads for local file storage fallback
+app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
 
 // Health Check Endpoint
 app.get('/api/health', (req, res) => {
@@ -25,6 +30,7 @@ app.get('/api/health', (req, res) => {
 // Mount Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/wardrobe', wardrobeRoutes);
 
 // 404 Route Handler
 app.use((req, res) => {

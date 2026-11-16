@@ -34,6 +34,8 @@ Thumbs.db
 .env*.local
 backend/node_modules/
 backend/.env
+backend/uploads/*
+!backend/uploads/.gitkeep
 
 # TypeScript
 *.tsbuildinfo

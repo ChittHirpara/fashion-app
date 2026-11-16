@@ -1,29 +1,38 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
+  Dimensions,
+  FlatList,
   Pressable,
-  ScrollView,
+  RefreshControl,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  Plus,
+  Search,
+  X,
   Sparkles,
-  LogOut,
   SlidersHorizontal,
-  Compass,
   Shirt,
-  Layers,
-  CheckCircle2,
+  Heart,
+  LogOut,
 } from 'lucide-react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
+import { ClothingCard } from '../../src/components/cards/ClothingCard';
 import { PrimaryButton } from '../../src/components/common/PrimaryButton';
-import { SecondaryButton } from '../../src/components/common/SecondaryButton';
-import { PremiumCard } from '../../src/components/cards/PremiumCard';
-import { SectionHeader } from '../../src/components/common/SectionHeader';
+import { CustomIconButton } from '../../src/components/common/CustomIconButton';
 import { useAuth } from '../../src/context/AuthContext';
+import {
+  apiGetWardrobe,
+  apiToggleFavorite,
+} from '../../src/services/wardrobeService';
+import { ClothingCategory, ClothingItem } from '../../src/types/wardrobe';
 import {
   colors,
   fonts,
@@ -35,155 +44,320 @@ import {
   shadows,
 } from '../../src/theme';
 
-export default function HomeDashboardScreen() {
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
+const CATEGORIES: { key: ClothingCategory; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'tops', label: 'Tops' },
+  { key: 'bottoms', label: 'Bottoms' },
+  { key: 'dresses', label: 'Dresses' },
+  { key: 'outerwear', label: 'Outerwear' },
+  { key: 'shoes', label: 'Shoes' },
+  { key: 'accessories', label: 'Accessories' },
+];
+
+export default function WardrobeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user, logout } = useAuth();
+
+  const [items, setItems] = useState<ClothingItem[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [activeCategory, setActiveCategory] = useState<ClothingCategory>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+
+  const fetchWardrobe = async (
+    category: ClothingCategory = activeCategory,
+    search: string = searchQuery,
+    favorite: boolean = onlyFavorites,
+    pageNum: number = 1,
+    isRefresh: boolean = false
+  ) => {
+    try {
+      if (pageNum === 1 && !isRefresh) setLoading(true);
+
+      const response = await apiGetWardrobe({
+        category,
+        search,
+        favorite: favorite || undefined,
+        page: pageNum,
+        limit: 20,
+      });
+
+      if (response.success) {
+        if (pageNum === 1) {
+          setItems(response.items);
+        } else {
+          setItems((prev) => [...prev, ...response.items]);
+        }
+        setTotalCount(response.total);
+        setHasMore(response.page < response.totalPages);
+        setPage(pageNum);
+      }
+    } catch (error) {
+      console.warn('[Wardrobe] Error fetching items:', error);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  // Re-fetch whenever screen comes into focus
+  useFocusEffect(
+    useCallback(() => {
+      fetchWardrobe(activeCategory, searchQuery, onlyFavorites, 1, false);
+    }, [activeCategory, onlyFavorites])
+  );
+
+  const handleRefresh = () => {
+    setRefreshing(true);
+    fetchWardrobe(activeCategory, searchQuery, onlyFavorites, 1, true);
+  };
+
+  const handleCategorySelect = (category: ClothingCategory) => {
+    setActiveCategory(category);
+    fetchWardrobe(category, searchQuery, onlyFavorites, 1, false);
+  };
+
+  const handleSearchSubmit = () => {
+    fetchWardrobe(activeCategory, searchQuery, onlyFavorites, 1, false);
+  };
+
+  const handleClearSearch = () => {
+    setSearchQuery('');
+    fetchWardrobe(activeCategory, '', onlyFavorites, 1, false);
+  };
+
+  const handleToggleFavoriteFilter = () => {
+    const next = !onlyFavorites;
+    setOnlyFavorites(next);
+    fetchWardrobe(activeCategory, searchQuery, next, 1, false);
+  };
+
+  const handleToggleItemFavorite = async (id: string) => {
+    try {
+      await apiToggleFavorite(id);
+      // Update local state
+      setItems((prev) =>
+        prev.map((item) =>
+          item._id === id ? { ...item, isFavorite: !item.isFavorite } : item
+        )
+      );
+    } catch (err) {
+      console.warn('[Wardrobe] Error toggling item favorite:', err);
+    }
+  };
+
+  const handleItemPress = (item: ClothingItem) => {
+    router.push({
+      pathname: '/clothing/[id]',
+      params: { id: item._id },
+    });
+  };
+
+  const handleAddItem = () => {
+    router.push('/add-clothing');
+  };
 
   const handleLogout = async () => {
     await logout();
     router.replace('/welcome');
   };
 
-  const handleEditProfile = () => {
-    router.push('/style-profile');
-  };
+  const renderHeader = () => {
+    return (
+      <View style={styles.headerArea}>
+        {/* Top Member Bar */}
+        <View style={styles.topMemberBar}>
+          <View style={styles.userProfileRow}>
+            <View style={styles.avatarCircle}>
+              <Text style={styles.avatarInitial}>
+                {user?.fullName ? user.fullName.charAt(0).toUpperCase() : 'A'}
+              </Text>
+            </View>
+            <View>
+              <Text style={styles.greetingText}>Bonjour,</Text>
+              <Text style={styles.userNameText}>{user?.fullName || 'Atelier Member'}</Text>
+            </View>
+          </View>
 
-  return (
-    <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Top Header Bar */}
-        <View style={styles.topBar}>
+          <View style={styles.headerActionsRow}>
+            <CustomIconButton
+              icon={
+                <Heart
+                  size={17}
+                  color={onlyFavorites ? colors.error : colors.primaryText}
+                  fill={onlyFavorites ? colors.error : 'transparent'}
+                  strokeWidth={1.8}
+                />
+              }
+              onPress={handleToggleFavoriteFilter}
+              variant={onlyFavorites ? 'tinted' : 'outline'}
+              size="sm"
+              accessibilityLabel="Filter favorites"
+            />
+            <CustomIconButton
+              icon={<LogOut size={16} color={colors.primaryText} strokeWidth={1.8} />}
+              onPress={handleLogout}
+              variant="outline"
+              size="sm"
+              accessibilityLabel="Sign out"
+            />
+          </View>
+        </View>
+
+        {/* Heading & Add Piece Button */}
+        <View style={styles.titleRow}>
           <View>
-            <Text style={styles.brandTitle}>REWEAR AI</Text>
-            <Text style={styles.brandSubtitle}>DIGITAL ATELIER</Text>
+            <Text style={styles.mainTitle}>My Wardrobe</Text>
+            <Text style={styles.itemCountText}>
+              {totalCount} {totalCount === 1 ? 'curated piece' : 'curated pieces'}
+            </Text>
           </View>
 
           <Pressable
-            onPress={handleLogout}
+            onPress={handleAddItem}
             style={({ pressed }) => [
-              styles.logoutButton,
-              { opacity: pressed ? 0.7 : 1 },
+              styles.addPieceButton,
+              { opacity: pressed ? 0.9 : 1 },
             ]}
             accessibilityRole="button"
-            accessibilityLabel="Sign out of account"
+            accessibilityLabel="Add new clothing item"
           >
-            <LogOut size={16} color={colors.primaryText} strokeWidth={1.8} />
-            <Text style={styles.logoutText}>SIGN OUT</Text>
+            <Plus size={16} color={colors.white} strokeWidth={2.2} />
+            <Text style={styles.addPieceButtonText}>ADD PIECE</Text>
           </Pressable>
         </View>
 
-        {/* Member Greeting Banner */}
-        <Animated.View entering={FadeInDown.duration(600).delay(100)} style={styles.greetingCard}>
-          <View style={styles.avatarCircle}>
-            <Text style={styles.avatarInitial}>
-              {user?.fullName ? user.fullName.charAt(0).toUpperCase() : 'A'}
-            </Text>
-          </View>
-
-          <View style={styles.greetingTextGroup}>
-            <View style={styles.memberPill}>
-              <Sparkles size={10} color={colors.accent} strokeWidth={2} />
-              <Text style={styles.memberPillText}>AUTHENTICATED MEMBER</Text>
-            </View>
-            <Text style={styles.greetingName}>{user?.fullName || 'Atelier Member'}</Text>
-            <Text style={styles.greetingEmail}>{user?.email || 'member@rewear.ai'}</Text>
-          </View>
-        </Animated.View>
-
-        {/* Style Profile Summary Card */}
-        <Animated.View entering={FadeInDown.duration(600).delay(200)}>
-          <SectionHeader
-            overline="TAILORED IDENTITY"
-            title="Your Style Profile"
-            actionText="EDIT"
-            onActionPress={handleEditProfile}
+        {/* Search Bar */}
+        <View style={styles.searchContainer}>
+          <Search size={16} color={colors.secondaryText} strokeWidth={1.8} style={styles.searchIcon} />
+          <TextInput
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            onSubmitEditing={handleSearchSubmit}
+            placeholder="Search by name, color, or style..."
+            placeholderTextColor={colors.tertiaryText}
+            returnKeyType="search"
+            style={styles.searchInput}
           />
+          {searchQuery.length > 0 && (
+            <Pressable onPress={handleClearSearch} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <X size={16} color={colors.secondaryText} strokeWidth={2} />
+            </Pressable>
+          )}
+        </View>
 
-          <PremiumCard variant="elevated" style={styles.profileSummaryCard}>
-            {/* Preferred Styles */}
-            <View style={styles.profileSection}>
-              <Text style={styles.profileLabel}>Aesthetic Preferences</Text>
-              <View style={styles.tagsRow}>
-                {user?.stylePreferences && user.stylePreferences.length > 0 ? (
-                  user.stylePreferences.map((style) => (
-                    <View key={style} style={styles.tagPill}>
-                      <Text style={styles.tagText}>{style}</Text>
-                    </View>
-                  ))
-                ) : (
-                  <Text style={styles.emptyNote}>No styles selected yet</Text>
-                )}
-              </View>
-            </View>
+        {/* Category Horizontal Filter Pills */}
+        <View style={styles.categoriesWrapper}>
+          <FlatList
+            data={CATEGORIES}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyExtractor={(item) => item.key}
+            contentContainerStyle={styles.categoriesContent}
+            renderItem={({ item }) => {
+              const isActive = activeCategory === item.key;
+              return (
+                <Pressable
+                  onPress={() => handleCategorySelect(item.key)}
+                  style={[
+                    styles.categoryPill,
+                    isActive && styles.categoryPillActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.categoryPillText,
+                      isActive && styles.categoryPillTextActive,
+                    ]}
+                  >
+                    {item.label}
+                  </Text>
+                </Pressable>
+              );
+            }}
+          />
+        </View>
+      </View>
+    );
+  };
 
-            {/* Favorite Colors */}
-            <View style={styles.profileSection}>
-              <Text style={styles.profileLabel}>Anchor Palette</Text>
-              <View style={styles.tagsRow}>
-                {user?.favoriteColors && user.favoriteColors.length > 0 ? (
-                  user.favoriteColors.map((color) => (
-                    <View key={color} style={styles.colorPill}>
-                      <View style={styles.colorDot} />
-                      <Text style={styles.colorText}>{color}</Text>
-                    </View>
-                  ))
-                ) : (
-                  <Text style={styles.emptyNote}>No palette colors selected</Text>
-                )}
-              </View>
-            </View>
+  const renderEmptyState = () => {
+    if (loading) return null;
 
-            {/* Occasions & Department */}
-            <View style={styles.profileMetaGrid}>
-              <View style={styles.profileMetaCol}>
-                <Text style={styles.profileLabel}>Department</Text>
-                <Text style={styles.metaValue}>
-                  {user?.fashionPreferences || 'Unspecified'}
-                </Text>
-              </View>
+    return (
+      <View style={styles.emptyContainer}>
+        <View style={styles.emptyIconCircle}>
+          <Shirt size={32} color={colors.accent} strokeWidth={1.5} />
+        </View>
+        <Text style={styles.emptyTitle}>
+          {searchQuery
+            ? 'No Pieces Found'
+            : onlyFavorites
+            ? 'No Favorites Saved'
+            : 'Your Wardrobe is Empty'}
+        </Text>
+        <Text style={styles.emptySubtitle}>
+          {searchQuery
+            ? `No wardrobe items matching "${searchQuery}". Try a different keyword or category.`
+            : onlyFavorites
+            ? 'Tap the heart icon on any piece to save it to your curated favorites.'
+            : 'Digitize your existing collection with AI recognition and rediscover the timeless pieces you already own.'}
+        </Text>
 
-              <View style={styles.profileMetaCol}>
-                <Text style={styles.profileLabel}>Frequent Occasions</Text>
-                <Text style={styles.metaValue} numberOfLines={1}>
-                  {user?.preferredOccasions && user.preferredOccasions.length > 0
-                    ? user.preferredOccasions.join(', ')
-                    : 'All Occasions'}
-                </Text>
-              </View>
-            </View>
-          </PremiumCard>
-        </Animated.View>
+        {!searchQuery && !onlyFavorites && (
+          <View style={styles.emptyActionArea}>
+            <PrimaryButton
+              title="ADD YOUR FIRST PIECE"
+              variant="primary"
+              size="md"
+              icon={<Plus size={16} color={colors.white} strokeWidth={2.2} />}
+              onPress={handleAddItem}
+            />
+          </View>
+        )}
+      </View>
+    );
+  };
 
-        {/* Phase 04 Teaser Card */}
-        <Animated.View entering={FadeInDown.duration(600).delay(300)} style={styles.teaserSection}>
-          <PremiumCard variant="tinted" style={styles.teaserCard}>
-            <View style={styles.teaserHeader}>
-              <View style={styles.teaserBadge}>
-                <CheckCircle2 size={12} color={colors.accentDark} strokeWidth={2} />
-                <Text style={styles.teaserBadgeText}>PHASE 03 VERIFIED</Text>
-              </View>
-            </View>
-            <Text style={styles.teaserTitle}>Wardrobe & AI Stylist Coming in Phase 04</Text>
-            <Text style={styles.teaserBody}>
-              Authentication and personalized style profiling are fully integrated. The digital closet photo cataloger, AI outfit generation engine, and capsule recommendations are set for Phase 04.
-            </Text>
+  return (
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <FlatList
+        data={items}
+        keyExtractor={(item) => item._id}
+        numColumns={2}
+        columnWrapperStyle={styles.columnWrapper}
+        contentContainerStyle={styles.listContent}
+        ListHeaderComponent={renderHeader}
+        ListEmptyComponent={renderEmptyState}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor={colors.accent}
+          />
+        }
+        renderItem={({ item }) => (
+          <ClothingCard
+            item={item}
+            onPress={() => handleItemPress(item)}
+            onToggleFavorite={handleToggleItemFavorite}
+          />
+        )}
+      />
 
-            <View style={styles.teaserActions}>
-              <SecondaryButton
-                title="UPDATE STYLE PREFERENCES"
-                variant="outline"
-                size="md"
-                icon={<SlidersHorizontal size={14} color={colors.primaryText} strokeWidth={1.8} />}
-                onPress={handleEditProfile}
-              />
-            </View>
-          </PremiumCard>
-        </Animated.View>
-      </ScrollView>
+      {loading && !refreshing && items.length === 0 && (
+        <View style={styles.loadingOverlay}>
+          <ActivityIndicator size="large" color={colors.accent} />
+          <Text style={styles.loadingText}>Opening your wardrobe atelier...</Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -193,217 +367,188 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  scrollContent: {
+  listContent: {
     paddingHorizontal: spacing.screenPadding,
-    paddingBottom: spacing.xxl,
+    paddingBottom: spacing.xxl * 2,
   },
-  topBar: {
+  columnWrapper: {
+    justifyContent: 'space-between',
+  },
+  headerArea: {
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.md,
+  },
+  topMemberBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle,
     marginBottom: spacing.base,
   },
-  brandTitle: {
-    fontFamily: fonts.serif.medium,
-    fontSize: 20,
-    letterSpacing: letterSpacing.wordmark,
-    color: colors.primaryText,
-  },
-  brandSubtitle: {
-    fontFamily: fonts.sans.medium,
-    fontSize: 9,
-    letterSpacing: letterSpacing.editorial,
-    color: colors.accentDark,
-  },
-  logoutButton: {
+  userProfileRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: borderRadius.button,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.white,
-  },
-  logoutText: {
-    fontFamily: fonts.sans.bold,
-    fontSize: 10,
-    color: colors.primaryText,
-    letterSpacing: letterSpacing.wide,
-    marginLeft: 5,
-  },
-  greetingCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.white,
-    borderRadius: borderRadius.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.xl,
-    ...(shadows.subtle as object),
   },
   avatarCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: colors.secondaryBackground,
     borderWidth: 1,
     borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
+    marginRight: 10,
   },
   avatarInitial: {
     fontFamily: fonts.serif.semiBold,
-    fontSize: 22,
+    fontSize: 18,
     color: colors.primaryText,
   },
-  greetingTextGroup: {
-    flex: 1,
-  },
-  memberPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(180, 154, 122, 0.14)',
-    paddingVertical: 3,
-    paddingHorizontal: 8,
-    borderRadius: borderRadius.pill,
-    alignSelf: 'flex-start',
-    marginBottom: 4,
-  },
-  memberPillText: {
-    fontFamily: fonts.sans.bold,
-    fontSize: 8.5,
-    color: colors.accentDark,
-    letterSpacing: letterSpacing.editorial,
-    marginLeft: 4,
-    textTransform: 'uppercase',
-  },
-  greetingName: {
-    fontFamily: fonts.serif.semiBold,
-    fontSize: 20,
-    color: colors.primaryText,
-    lineHeight: 24,
-  },
-  greetingEmail: {
+  greetingText: {
     fontFamily: fonts.sans.regular,
     fontSize: fontSizes.caption,
     color: colors.secondaryText,
   },
-  profileSummaryCard: {
-    marginBottom: spacing.xl,
-  },
-  profileSection: {
-    marginBottom: spacing.md,
-  },
-  profileLabel: {
-    fontFamily: fonts.sans.medium,
-    fontSize: fontSizes.overline,
-    color: colors.secondaryText,
-    letterSpacing: letterSpacing.editorial,
-    textTransform: 'uppercase',
-    marginBottom: 6,
-  },
-  tagsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  tagPill: {
-    backgroundColor: colors.secondaryBackground,
-    borderRadius: borderRadius.pill,
-    paddingVertical: 5,
-    paddingHorizontal: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  tagText: {
-    fontFamily: fonts.sans.medium,
-    fontSize: fontSizes.caption,
+  userNameText: {
+    fontFamily: fonts.serif.semiBold,
+    fontSize: 16,
     color: colors.primaryText,
   },
-  colorPill: {
+  headerActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-end',
+    marginBottom: spacing.base,
+  },
+  mainTitle: {
+    fontFamily: fonts.serif.semiBold,
+    fontSize: 32,
+    lineHeight: 38,
+    color: colors.primaryText,
+    letterSpacing: letterSpacing.tight,
+  },
+  itemCountText: {
+    fontFamily: fonts.sans.regular,
+    fontSize: fontSizes.caption,
+    color: colors.secondaryText,
+    marginTop: 2,
+  },
+  addPieceButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.primaryText,
+    paddingVertical: 9,
+    paddingHorizontal: 14,
+    borderRadius: borderRadius.button,
+  },
+  addPieceButtonText: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 11,
+    color: colors.white,
+    letterSpacing: letterSpacing.wide,
+    marginLeft: 6,
+  },
+  searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: borderRadius.button,
+    paddingHorizontal: 12,
+    height: 42,
+    marginBottom: spacing.md,
+  },
+  searchIcon: {
+    marginRight: 8,
+  },
+  searchInput: {
+    flex: 1,
+    height: '100%',
+    fontFamily: fonts.sans.regular,
+    fontSize: fontSizes.bodySmall,
+    color: colors.primaryText,
+    paddingVertical: 0,
+  },
+  categoriesWrapper: {
+    marginHorizontal: -spacing.screenPadding,
+    marginBottom: spacing.sm,
+  },
+  categoriesContent: {
+    paddingHorizontal: spacing.screenPadding,
+    gap: 8,
+  },
+  categoryPill: {
+    paddingVertical: 6,
+    paddingHorizontal: 14,
     borderRadius: borderRadius.pill,
-    paddingVertical: 4,
-    paddingHorizontal: 10,
+    backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  colorDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.accent,
-    marginRight: 6,
+  categoryPillActive: {
+    backgroundColor: colors.primaryText,
+    borderColor: colors.primaryText,
   },
-  colorText: {
+  categoryPillText: {
     fontFamily: fonts.sans.medium,
     fontSize: fontSizes.caption,
     color: colors.primaryText,
   },
-  emptyNote: {
-    fontFamily: fonts.sans.regular,
-    fontSize: fontSizes.caption,
-    color: colors.tertiaryText,
-    fontStyle: 'italic',
-  },
-  profileMetaGrid: {
-    flexDirection: 'row',
-    borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle,
-    paddingTop: 12,
-    marginTop: 4,
-    gap: 16,
-  },
-  profileMetaCol: {
-    flex: 1,
-  },
-  metaValue: {
+  categoryPillTextActive: {
+    color: colors.white,
     fontFamily: fonts.sans.bold,
-    fontSize: fontSizes.bodySmall,
-    color: colors.primaryText,
   },
-  teaserSection: {
-    marginBottom: spacing.xl,
-  },
-  teaserCard: {
-    padding: spacing.md,
-  },
-  teaserHeader: {
-    marginBottom: 6,
-  },
-  teaserBadge: {
-    flexDirection: 'row',
+  emptyContainer: {
     alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: spacing.xxl * 1.5,
+    paddingHorizontal: spacing.lg,
   },
-  teaserBadgeText: {
-    fontFamily: fonts.sans.bold,
-    fontSize: fontSizes.overline,
-    color: colors.accentDark,
-    letterSpacing: letterSpacing.editorial,
-    marginLeft: 5,
+  emptyIconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: 'rgba(180, 154, 122, 0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.lg,
   },
-  teaserTitle: {
+  emptyTitle: {
     fontFamily: fonts.serif.semiBold,
-    fontSize: fontSizes.h3,
+    fontSize: 24,
     color: colors.primaryText,
-    marginBottom: 6,
+    marginBottom: 8,
+    textAlign: 'center',
   },
-  teaserBody: {
+  emptySubtitle: {
     fontFamily: fonts.sans.regular,
     fontSize: fontSizes.bodySmall,
-    lineHeight: lineHeights.bodySmall + 2,
+    lineHeight: lineHeights.body,
     color: colors.secondaryText,
-    marginBottom: 14,
+    textAlign: 'center',
+    maxWidth: 290,
   },
-  teaserActions: {
-    width: '100%',
+  emptyActionArea: {
+    marginTop: spacing.xl,
+    width: 220,
+  },
+  loadingOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(247, 244, 238, 0.85)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 99,
+  },
+  loadingText: {
+    fontFamily: fonts.sans.medium,
+    fontSize: fontSizes.bodySmall,
+    color: colors.secondaryText,
+    marginTop: 12,
   },
 });

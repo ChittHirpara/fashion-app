@@ -22,7 +22,7 @@ const getDevApiBaseUrl = (): string => {
 
 export const API_CONFIG = {
   BASE_URL: getDevApiBaseUrl(),
-  TIMEOUT_MS: 15000,
+  TIMEOUT_MS: 30000, // 30s timeout for AI analysis & image uploads
   ENDPOINTS: {
     AUTH: {
       REGISTER: '/auth/register',
@@ -32,6 +32,13 @@ export const API_CONFIG = {
     },
     USERS: {
       PROFILE: '/users/profile',
+    },
+    WARDROBE: {
+      BASE: '/wardrobe',
+      ANALYZE: '/wardrobe/analyze',
+      ITEM: (id: string) => `/wardrobe/${id}`,
+      FAVORITE: (id: string) => `/wardrobe/${id}/favorite`,
+      WEAR: (id: string) => `/wardrobe/${id}/wear`,
     },
   },
 } as const;

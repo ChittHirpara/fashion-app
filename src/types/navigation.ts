@@ -12,4 +12,6 @@ export type RootStackParamList = {
   '(auth)/sign-up': undefined;
   '(auth)/forgot-password': undefined;
   '(tabs)': undefined;
+  'add-clothing': undefined;
+  'clothing/[id]': { id: string };
 };

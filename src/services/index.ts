@@ -2,3 +2,4 @@ export * from './onboardingStorage';
 export * from './tokenStorage';
 export * from './api';
 export * from './authService';
+export * from './wardrobeService';
