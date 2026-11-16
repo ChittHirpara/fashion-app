@@ -35,6 +35,7 @@ ReWear AI is an AI-powered personal fashion stylist and digital wardrobe applica
 - **State Persistence**: `@react-native-async-storage/async-storage`
 - **HTTP Client**: `axios` with automatic Bearer token interceptor and multipart upload support
 - **Animation**: [React Native Reanimated v4](https://docs.swmansion.com/react-native-reanimated/)
+- **Notifications**: `expo-notifications` (Local scheduling & reminders without remote push server dependency)
 - **Gradients**: `expo-linear-gradient` (Editorial photography scrims)
 - **Typography Packages**: `@expo-google-fonts/cormorant-garamond` & `@expo-google-fonts/dm-sans`
 - **Iconography**: [Lucide React Native](https://lucide.dev/) + `react-native-svg`
@@ -75,9 +76,10 @@ fashion-app/
 │   │   ├── sign-up.tsx         # Signup screen
 │   │   └── forgot-password.tsx # Password recovery screen
 │   └── (tabs)/                 # Main application tab group
-│       ├── _layout.tsx         # Luxury bottom navigation tabs (Wardrobe, Curate, Stylist, Saved)
+│       ├── _layout.tsx         # Luxury bottom navigation tabs (Wardrobe, Curate, Planner, Stylist, Saved)
 │       ├── index.tsx           # Digital Wardrobe dashboard (2-col grid, search, filter)
 │       ├── outfits.tsx         # Phase 05: AI Outfit Generator & recommendations
+│       ├── planner.tsx         # Phase 07: Smart Outfit Calendar, Weekly Agenda & Wear Diary
 │       ├── chat.tsx            # Phase 06: AI Personal Stylist Chat interface
 │       └── saved-outfits.tsx   # Phase 05: Saved Looks collection with wear & favorite actions
 │
@@ -215,6 +217,18 @@ fashion-app/
 | `GET` | `/api/stylist/conversations/:id` | Protected | Retrieve full conversation with populated garment photographs and outfit metadata |
 | `DELETE` | `/api/stylist/conversations/:id` | Protected | Delete conversation session from MongoDB |
 
+### Smart Outfit Planner & Wear Diary Endpoints (Phase 07)
+
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/planner` | Protected | Schedule an outfit to the calendar (with duplicate scheduling check) |
+| `GET` | `/api/planner` | Protected | Retrieve scheduled outfits (filters: `startDate`, `endDate`, `month`, `year`, `status`) |
+| `GET` | `/api/planner/:id` | Protected | Get single scheduled outfit with populated outfit & garment details |
+| `PUT` | `/api/planner/:id` | Protected | Update scheduled date, occasion, event name, notes, or reminder settings |
+| `DELETE` | `/api/planner/:id` | Protected | Remove scheduled outfit from calendar |
+| `PATCH` | `/api/planner/:id/status` | Protected | Update status (`planned`, `worn`, `skipped`); confirms wear & increments garment wearCount |
+| `GET` | `/api/planner/history` | Protected | Get wear chronology & frequently worn outfit rankings (supports `?occasion=...`) |
+
 ---
 
 ## Running the Backend & Tests
@@ -223,7 +237,7 @@ fashion-app/
 cd backend
 npm install
 
-# Run all 41 backend integration tests (9 Auth + 12 Wardrobe + 10 Outfit + 10 Stylist)
+# Run all 52 backend integration tests (9 Auth + 12 Wardrobe + 10 Outfit + 10 Stylist + 11 Planner)
 npm test
 
 # Run individual test suites
@@ -231,6 +245,7 @@ npm run test:auth
 npm run test:wardrobe
 npm run test:outfit
 npm run test:stylist
+npm run test:planner
 
 # Start backend server (port 5000)
 npm start
@@ -330,3 +345,15 @@ npx expo export --platform web
   - [x] Conversation management: create new consultation, restore past conversations, view message counts, and delete sessions
   - [x] 41/41 automated backend integration tests passed (9 Auth + 12 Wardrobe + 10 Outfit + 10 Stylist)
   - [x] Zero TypeScript errors and successful Android & Web bundle export
+- [x] **Phase 07: Smart Outfit Planner & Wear History**
+  - [x] Editorial Outfit Planner UI (`app/(tabs)/planner.tsx`) with Monthly grid, Weekly view, and Wear Diary
+  - [x] Seven-day week layout, monthly date grid, today and selected date highlights, and status indicator dots
+  - [x] Weekly outfit planning view with 7-day cards, occasion labels, garment thumbnails, and empty-day quick plan action
+  - [x] Add Outfit to Calendar flow with saved look picker, occasion selection, event name, notes, and morning reminder options
+  - [x] Backend Mongoose `OutfitSchedule` model with user scoping, compound index, and duplicate scheduling protection
+  - [x] Complete REST Planner API (`POST`, `GET`, `GET :id`, `PUT :id`, `DELETE :id`, `PATCH :id/status`, `GET /history`)
+  - [x] Atomic wear history integration: status `worn` increments `wearCount` and updates `lastWornAt` on all constituent pieces with duplicate wear protection
+  - [x] Frequently worn outfits ranking and chronological wear timeline with occasion filtering
+  - [x] Local notification reminders via `expo-notifications` with graceful permissions handling
+  - [x] 52/52 automated backend integration tests passed (9 Auth + 12 Wardrobe + 10 Outfit + 10 Stylist + 11 Planner)
+  - [x] Zero TypeScript errors and verified Android and Web production exports

@@ -52,5 +52,11 @@ export const API_CONFIG = {
       CONVERSATIONS: '/stylist/conversations',
       CONVERSATION: (id: string) => `/stylist/conversations/${id}`,
     },
+    PLANNER: {
+      BASE: '/planner',
+      ITEM: (id: string) => `/planner/${id}`,
+      STATUS: (id: string) => `/planner/${id}/status`,
+      HISTORY: '/planner/history',
+    },
   },
 } as const;

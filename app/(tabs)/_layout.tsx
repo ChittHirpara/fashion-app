@@ -1,7 +1,7 @@
 import React from 'react';
 import { Platform, StyleSheet } from 'react-native';
 import { Tabs } from 'expo-router';
-import { Bookmark, MessageSquare, Shirt, Sparkles } from 'lucide-react-native';
+import { Bookmark, Calendar, MessageSquare, Shirt, Sparkles } from 'lucide-react-native';
 
 import { colors, fonts, letterSpacing } from '../../src/theme';
 
@@ -35,6 +35,19 @@ export default function TabsLayout() {
           title: 'Curate',
           tabBarIcon: ({ color, focused }) => (
             <Sparkles
+              size={21}
+              color={color}
+              strokeWidth={focused ? 2.2 : 1.8}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="planner"
+        options={{
+          title: 'Planner',
+          tabBarIcon: ({ color, focused }) => (
+            <Calendar
               size={21}
               color={color}
               strokeWidth={focused ? 2.2 : 1.8}

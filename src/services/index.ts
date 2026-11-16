@@ -5,3 +5,5 @@ export * from './authService';
 export * from './wardrobeService';
 export * from './outfitService';
 export * from './stylistService';
+export * from './plannerService';
+export * from './notificationService';
