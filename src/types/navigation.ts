@@ -13,6 +13,7 @@ export type RootStackParamList = {
   '(auth)/forgot-password': undefined;
   '(tabs)': undefined;
   '(tabs)/outfits': undefined;
+  '(tabs)/chat': undefined;
   '(tabs)/saved-outfits': undefined;
   'add-clothing': undefined;
   'clothing/[id]': { id: string };

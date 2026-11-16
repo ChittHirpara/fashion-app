@@ -47,9 +47,10 @@ ReWear AI is an AI-powered personal fashion stylist and digital wardrobe applica
 - **Image Storage**: Cloudinary with seamless local filesystem fallback (`/uploads`)
 - **AI Vision / Clothing Recognition**: Google Gen AI SDK (`@google/genai`, `gemini-2.5-flash`)
 - **AI Outfit Styling Engine**: Gemini 2.5 Flash + Resilient Algorithmic Capsule Harmonizer
+- **AI Personal Stylist Chat Engine**: Context-aware Gemini 2.5 Flash + Rule-based Conversational Fallback
 - **File Uploads**: `multer` memory storage (10MB limit with strict MIME validation)
 - **Authentication**: JWT (`jsonwebtoken`) + `bcryptjs` password hashing
-- **Security**: CORS, cross-user garment ID verification, centralized error handling
+- **Security**: CORS, cross-user garment ID verification, user-isolated chat sessions
 
 ---
 
@@ -74,33 +75,36 @@ fashion-app/
 │   │   ├── sign-up.tsx         # Signup screen
 │   │   └── forgot-password.tsx # Password recovery screen
 │   └── (tabs)/                 # Main application tab group
-│       ├── _layout.tsx         # Phase 05: Luxury bottom navigation tabs
+│       ├── _layout.tsx         # Luxury bottom navigation tabs (Wardrobe, Curate, Stylist, Saved)
 │       ├── index.tsx           # Digital Wardrobe dashboard (2-col grid, search, filter)
 │       ├── outfits.tsx         # Phase 05: AI Outfit Generator & recommendations
+│       ├── chat.tsx            # Phase 06: AI Personal Stylist Chat interface
 │       └── saved-outfits.tsx   # Phase 05: Saved Looks collection with wear & favorite actions
 │
 ├── src/                        # Modular application source
 │   ├── components/
 │   │   ├── common/             # Reusable UI primitives (Buttons, Containers, Inputs)
-│   │   ├── cards/              # ClothingCard, PremiumCard
+│   │   ├── cards/              # ClothingCard, PremiumCard, SmartOutfitChatCard
 │   │   └── navigation/         # Navigation components
 │   │
 │   ├── constants/              # Application, brand, and API constants
 │   │   ├── brand.ts
-│   │   ├── api.ts              # Configurable API base URL & wardrobe/outfit endpoint paths
+│   │   ├── api.ts              # Configurable API base URL & endpoint paths
 │   │   └── index.ts
 │   │
 │   ├── context/                # Application state contexts
 │   │   └── AuthContext.tsx     # Session restoration, login, register, logout
 │   │
 │   ├── hooks/                  # Custom React hooks
-│   │   └── useAppTheme.ts
+│   │   ├── useAppTheme.ts
+│   │   └── index.ts
 │   │
 │   ├── services/               # API, storage & network services
 │   │   ├── api.ts              # Axios instance with request/response interceptors
 │   │   ├── authService.ts      # Authentication & user profile API calls
 │   │   ├── wardrobeService.ts  # Wardrobe CRUD, AI analyze & wear tracking
-│   │   ├── outfitService.ts    # Phase 05: Outfit generation, save, favorite, wear logging
+│   │   ├── outfitService.ts    # Outfit generation, save, favorite, wear logging
+│   │   ├── stylistService.ts   # Phase 06: Stylist chat, history & conversation management
 │   │   ├── tokenStorage.ts     # Expo SecureStore encrypted JWT storage
 │   │   ├── onboardingStorage.ts# AsyncStorage onboarding persistence
 │   │   └── index.ts
@@ -111,7 +115,8 @@ fashion-app/
 │       ├── navigation.ts
 │       ├── auth.ts
 │       ├── wardrobe.ts
-│       ├── outfit.ts           # Phase 05: Outfit, OutfitItem, GenerateOutfitRequest
+│       ├── outfit.ts
+│       ├── stylist.ts          # Phase 06: StylistMessage, StylistConversation, StylistOutfit
 │       └── index.ts
 │
 ├── backend/                    # Node.js Express & MongoDB API
@@ -127,27 +132,32 @@ fashion-app/
 │   │   │   ├── authController.js     # register, login, forgotPassword, getMe
 │   │   │   ├── userController.js     # getProfile, updateProfile
 │   │   │   ├── wardrobeController.js # analyze, create, list, get, update, delete, favorite, wear
-│   │   │   └── outfitController.js   # Phase 05: generate, save, list, get, favorite, delete, wear
+│   │   │   ├── outfitController.js   # generate, save, list, get, favorite, delete, wear
+│   │   │   └── stylistController.js  # Phase 06: chat, list conversations, get conversation, delete
 │   │   ├── middleware/
 │   │   │   ├── authMiddleware.js     # JWT Bearer token protection
 │   │   │   ├── uploadMiddleware.js   # Multer multipart memory storage middleware
 │   │   │   └── errorHandler.js       # Centralized error handler
 │   │   ├── models/
-│   │   │   ├── User.js         # Mongoose User model with style profile & bcrypt
-│   │   │   ├── ClothingItem.js # Mongoose ClothingItem model
-│   │   │   └── Outfit.js       # Phase 05: Mongoose Outfit model
+│   │   │   ├── User.js                 # Mongoose User model with style profile & bcrypt
+│   │   │   ├── ClothingItem.js         # Mongoose ClothingItem model
+│   │   │   ├── Outfit.js               # Mongoose Outfit model
+│   │   │   └── StylistConversation.js  # Phase 06: Mongoose StylistConversation model
 │   │   ├── routes/
 │   │   │   ├── authRoutes.js
 │   │   │   ├── userRoutes.js
 │   │   │   ├── wardrobeRoutes.js
-│   │   │   └── outfitRoutes.js # Phase 05: Outfit REST routes
+│   │   │   ├── outfitRoutes.js
+│   │   │   └── stylistRoutes.js        # Phase 06: Stylist Chat REST routes
 │   │   └── services/
-│   │       ├── geminiService.js# Gemini 2.5 Flash vision & outfit curation
-│   │       └── outfitEngine.js # Phase 05: Sufficiency checks, AI validation, and styling engine
+│   │       ├── geminiService.js        # Gemini 2.5 Flash vision, outfit curation, and chat
+│   │       ├── outfitEngine.js         # Wardrobe sufficiency, AI validation, styling engine
+│   │       └── stylistEngine.js        # Phase 06: Context-aware wardrobe stylist engine
 │   └── tests/
 │       ├── authTest.js         # Automated auth integration test suite (9 test cases)
 │       ├── wardrobeTest.js     # Automated wardrobe integration test suite (12 test cases)
-│       └── outfitTest.js       # Phase 05: Automated outfit integration test suite (10 test cases)
+│       ├── outfitTest.js       # Automated outfit integration test suite (10 test cases)
+│       └── stylistTest.js      # Phase 06: Automated stylist chat integration test suite (10 test cases)
 │
 ├── .env.example                # Mobile environment template
 ├── app.json                    # Expo configuration
@@ -184,7 +194,7 @@ fashion-app/
 | `PATCH` | `/api/wardrobe/:id/favorite` | Protected | Toggle favorite status |
 | `PATCH` | `/api/wardrobe/:id/wear` | Protected | Record wear event (+1 count & lastWornAt timestamp) |
 
-### Outfit Generation & Saved Looks Endpoints (Phase 05)
+### Outfit Generation & Saved Looks Endpoints
 
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
@@ -196,6 +206,15 @@ fashion-app/
 | `DELETE` | `/api/outfits/:id` | Protected | Remove saved outfit from curated looks |
 | `POST` | `/api/outfits/:id/wear` | Protected | Confirm look was worn today (+1 wearCount & lastWornAt on all constituent garments) |
 
+### AI Personal Stylist Chat Endpoints (Phase 06)
+
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/stylist/chat` | Protected | Send message to AI Stylist; returns conversational reply and optional structured outfit card |
+| `GET` | `/api/stylist/conversations` | Protected | List all conversation sessions for the authenticated user |
+| `GET` | `/api/stylist/conversations/:id` | Protected | Retrieve full conversation with populated garment photographs and outfit metadata |
+| `DELETE` | `/api/stylist/conversations/:id` | Protected | Delete conversation session from MongoDB |
+
 ---
 
 ## Running the Backend & Tests
@@ -204,13 +223,14 @@ fashion-app/
 cd backend
 npm install
 
-# Run all 31 backend integration tests (9 Auth + 12 Wardrobe + 10 Outfit)
+# Run all 41 backend integration tests (9 Auth + 12 Wardrobe + 10 Outfit + 10 Stylist)
 npm test
 
 # Run individual test suites
 npm run test:auth
 npm run test:wardrobe
 npm run test:outfit
+npm run test:stylist
 
 # Start backend server (port 5000)
 npm start
@@ -301,5 +321,12 @@ npx expo export --platform web
   - [x] Saved Looks screen (`app/(tabs)/saved-outfits.tsx`) with filtering, favorite toggling, and wear action
   - [x] Detailed Outfit screen (`app/outfit/[id].tsx`) showcasing actual clothing photos, role overlays, and link to garment details
   - [x] Garment wear rotation logging (`POST /api/outfits/:id/wear`) that increments wearCount only upon confirmed wear
-  - [x] 31/31 automated backend integration tests passed (9 Auth + 12 Wardrobe + 10 Outfit)
+  - [x] 31/31 automated backend integration tests passed
+- [x] **Phase 06: AI Personal Stylist Chat**
+  - [x] Premium AI Stylist Chat UI (`app/(tabs)/chat.tsx`) with auto-scrolling message stream, suggested prompts, and keyboard-aware layout
+  - [x] Mongoose `StylistConversation` model storing multi-turn messages, referenced outfits, and populated garment IDs
+  - [x] Gemini 2.5 Flash context-aware stylist engine with user wardrobe grounding, style profile guidance, and structured output
+  - [x] Inline `SmartOutfitChatCard` component rendering authentic wardrobe pieces with Cloudinary photos, names, roles, and save action
+  - [x] Conversation management: create new consultation, restore past conversations, view message counts, and delete sessions
+  - [x] 41/41 automated backend integration tests passed (9 Auth + 12 Wardrobe + 10 Outfit + 10 Stylist)
   - [x] Zero TypeScript errors and successful Android & Web bundle export

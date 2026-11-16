@@ -114,7 +114,6 @@ const analyzeClothingImage = async (imageBuffer, mimetype = 'image/jpeg') => {
     };
   } catch (error) {
     console.error('[Gemini] Vision Analysis Error:', error.message);
-    // Graceful fallback if Gemini quota is exceeded or processing fails
     return {
       name: 'Curated Fashion Piece',
       category: 'tops',
@@ -213,9 +212,109 @@ Output pure JSON only. Do not include markdown fences or extraneous text.`;
   }
 };
 
+/**
+ * Generate personal stylist conversational response using Gemini 2.5 Flash
+ * @param {object} params
+ * @param {object} params.user - User document / profile preferences
+ * @param {Array} params.wardrobeItems - Authenticated user's actual MongoDB clothing items
+ * @param {Array} params.conversationHistory - Recent messages
+ * @param {string} params.userMessage - User's current chat message
+ * @returns {Promise<object>} Structured response { message, outfit, referencedClothingItemIds }
+ */
+const generateStylistChatWithGemini = async ({
+  user,
+  wardrobeItems = [],
+  conversationHistory = [],
+  userMessage,
+}) => {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    console.warn('[Gemini] GEMINI_API_KEY not set in environment. Using fallback stylist engine.');
+    return null;
+  }
+
+  const wardrobeMetadata = wardrobeItems.map((item) => ({
+    id: String(item._id),
+    name: item.name,
+    category: item.category,
+    subcategory: item.subcategory,
+    primaryColor: item.primaryColor,
+    secondaryColors: item.secondaryColors,
+    pattern: item.pattern,
+    occasions: item.occasions,
+    styleTags: item.styleTags,
+  }));
+
+  const historyFormatted = conversationHistory.slice(-8).map((m) => ({
+    role: m.role === 'assistant' ? 'Stylist' : 'User',
+    content: m.content,
+  }));
+
+  const prompt = `You are ReWear AI, a high-fashion personal stylist and digital capsule wardrobe curator.
+Your responsibility is to help users style their existing wardrobe.
+You understand color coordination, clothing combinations, occasions, seasonal styling, proportions, and fashion aesthetics.
+Always prioritize clothing items that the user actually owns.
+Never invent clothing items or database IDs.
+When recommending an outfit, use valid wardrobe item IDs supplied in the context below.
+If the user's wardrobe does not contain suitable items, honestly explain the limitation with grace.
+Be friendly, concise, stylish, and practical. Provide explanations for your recommendations.
+
+USER STYLE PROFILE:
+- Styles: ${user?.stylePreferences?.join(', ') || 'Minimalist, Classic'}
+- Colors: ${user?.favoriteColors?.join(', ') || 'Neutral tones'}
+- Occasions: ${user?.preferredOccasions?.join(', ') || 'Everyday'}
+
+AUTHENTIC WARDROBE ITEMS (USE ONLY THESE IDS):
+${JSON.stringify(wardrobeMetadata, null, 2)}
+
+RECENT CONVERSATION HISTORY:
+${historyFormatted.map((h) => `${h.role}: ${h.content}`).join('\n')}
+
+USER MESSAGE:
+"${userMessage}"
+
+CRITICAL RULES:
+1. If the user asks for outfit styling, recommendations, or how to wear a specific garment, select 2 to 4 harmonious pieces strictly from the provided wardrobe list.
+2. If recommending an outfit, populate the "outfit" object. Every 'clothingItemId' MUST be an exact match to one of the provided candidate IDs.
+3. If no outfit is needed (e.g. general fashion care, fabric questions, greeting, or the wardrobe lacks compatible pieces), set "outfit" to null.
+4. Output ONLY a valid JSON object matching this schema:
+{
+  "message": "Conversational, stylish response in elegant markdown prose",
+  "outfit": null OR {
+    "name": "Creative editorial name e.g. 'Old Money Linen Silhouette'",
+    "description": "Why these pieces work together",
+    "style": "e.g. Old Money",
+    "occasion": "e.g. College",
+    "matchScore": 92,
+    "stylingTips": ["Actionable styling tip 1", "Actionable styling tip 2"],
+    "items": [
+      { "clothingItemId": "VALID_DATABASE_ID", "role": "top" },
+      { "clothingItemId": "VALID_DATABASE_ID", "role": "bottom" }
+    ]
+  },
+  "referencedClothingItemIds": ["VALID_DATABASE_ID"]
+}
+Output pure JSON only without markdown fences or extraneous text.`;
+
+  try {
+    const ai = new GoogleGenAI({ apiKey });
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: prompt,
+    });
+
+    const parsed = parseCleanJSON(response.text);
+    return parsed;
+  } catch (error) {
+    console.warn('[Gemini] Stylist chat error:', error.message);
+    return null;
+  }
+};
+
 module.exports = {
   analyzeClothingImage,
   generateOutfitsWithGemini,
+  generateStylistChatWithGemini,
   parseCleanJSON,
   normalizeAnalysis,
 };

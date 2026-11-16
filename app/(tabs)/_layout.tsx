@@ -1,7 +1,7 @@
 import React from 'react';
 import { Platform, StyleSheet } from 'react-native';
 import { Tabs } from 'expo-router';
-import { Bookmark, Shirt, Sparkles } from 'lucide-react-native';
+import { Bookmark, MessageSquare, Shirt, Sparkles } from 'lucide-react-native';
 
 import { colors, fonts, letterSpacing } from '../../src/theme';
 
@@ -20,9 +20,9 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: 'Wardrobe',
-          tabBarIcon: ({ color, size, focused }) => (
+          tabBarIcon: ({ color, focused }) => (
             <Shirt
-              size={22}
+              size={21}
               color={color}
               strokeWidth={focused ? 2.2 : 1.8}
             />
@@ -32,10 +32,23 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="outfits"
         options={{
-          title: 'AI Stylist',
-          tabBarIcon: ({ color, size, focused }) => (
+          title: 'Curate',
+          tabBarIcon: ({ color, focused }) => (
             <Sparkles
-              size={22}
+              size={21}
+              color={color}
+              strokeWidth={focused ? 2.2 : 1.8}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="chat"
+        options={{
+          title: 'Stylist',
+          tabBarIcon: ({ color, focused }) => (
+            <MessageSquare
+              size={21}
               color={color}
               strokeWidth={focused ? 2.2 : 1.8}
             />
@@ -45,10 +58,10 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="saved-outfits"
         options={{
-          title: 'Saved Looks',
-          tabBarIcon: ({ color, size, focused }) => (
+          title: 'Saved',
+          tabBarIcon: ({ color, focused }) => (
             <Bookmark
-              size={22}
+              size={21}
               color={color}
               strokeWidth={focused ? 2.2 : 1.8}
             />
@@ -71,7 +84,7 @@ const styles = StyleSheet.create({
   },
   tabBarLabel: {
     fontFamily: fonts.sans.medium,
-    fontSize: 11,
+    fontSize: 10,
     letterSpacing: letterSpacing.wide,
   },
 });
