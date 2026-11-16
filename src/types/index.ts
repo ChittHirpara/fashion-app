@@ -6,3 +6,4 @@ export * from './outfit';
 export * from './stylist';
 export * from './planner';
 export * from './weather';
+export * from './analytics';

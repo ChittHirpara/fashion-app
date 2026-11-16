@@ -20,4 +20,7 @@ export type RootStackParamList = {
   'clothing/[id]': { id: string };
   'outfit/[id]': { id: string };
   'weather-style': undefined;
+  insights: undefined;
+  profile: undefined;
+  settings: undefined;
 };

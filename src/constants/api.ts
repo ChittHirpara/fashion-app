@@ -65,5 +65,17 @@ export const API_CONFIG = {
       RECOMMENDATIONS: '/outfits/weather-recommendations',
       SUITABILITY: '/weather/suitability-check',
     },
+    ANALYTICS: {
+      OVERVIEW: '/analytics/overview',
+      CATEGORIES: '/analytics/categories',
+      MOST_WORN: '/analytics/most-worn',
+      LEAST_WORN: '/analytics/least-worn',
+      MONTHLY_ACTIVITY: '/analytics/monthly-activity',
+    },
+    AUTH_SETTINGS: {
+      CHANGE_PASSWORD: '/auth/change-password',
+      UPDATE_PROFILE: '/auth/profile',
+      DELETE_ACCOUNT: '/auth/account',
+    },
   },
 } as const;

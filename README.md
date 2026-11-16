@@ -74,6 +74,9 @@ fashion-app/
 │   ├── outfit/                 # Phase 05: Outfit detail route group
 │   │   └── [id].tsx            # Phase 05: Detailed look view with wear logging & constituent pieces
 │   ├── weather-style.tsx       # Phase 08: Live meteorological styling dashboard & 7-day outlook
+│   ├── insights.tsx            # Phase 09: Wardrobe Insights & Capsule Analytics dashboard
+│   ├── profile.tsx             # Phase 09: Personal profile & fashion style preference manager
+│   ├── settings.tsx            # Phase 09: Account actions, password change, legal & preferences
 │   ├── (auth)/                 # Authentication route group
 │   │   ├── _layout.tsx
 │   │   ├── sign-in.tsx         # Login screen
@@ -382,4 +385,23 @@ npx expo export --platform web
   - [x] Weather-based outfit curation (`POST /api/outfits/weather-recommendations`) using authentic user-owned wardrobe pieces only (zero hallucinated items)
   - [x] Weather-aware outfit planner integration with live forecast badges on calendar dates, rain/cold weather warnings, and direct links
   - [x] 64/64 automated backend integration tests passed (9 Auth + 12 Wardrobe + 10 Outfit + 10 Stylist + 11 Planner + 12 Weather)
+  - [x] Zero TypeScript errors and verified Android and Web production exports
+- [x] **Phase 09: Wardrobe Analytics, Personal Profile & Account Settings**
+  - [x] Premium Wardrobe Insights Screen (`app/insights.tsx`) with utilization progress ring, rotation tiers, category distribution bars, and 6-month wear histogram
+  - [x] Most Worn & Least Worn Piece Rankings: capsule hero pieces and least-worn items for intelligent rediscovery with direct styling shortcuts
+  - [x] Factual Editorial Insights: Signature color discovery, category rotation leaders, and factual advice generated directly from MongoDB records
+  - [x] Personal Profile Screen (`app/profile.tsx`): Avatar management with `expo-image-picker`, full name editing, member since date, and interactive chip selectors for aesthetic styles, signature colors, occasions, and fashion departments
+  - [x] Settings Screen (`app/settings.tsx`): Account management, Change Password modal with current password verification, Delete Account modal with cascade cleanup, styling notification toggles, About ReWear AI, Privacy Policy, Terms of Service, and Version badge (1.0.0)
+  - [x] Backend Analytics Endpoints (`/api/analytics`):
+    - `GET /api/analytics/overview` (Total items, saved looks, confirmed wears, utilization %, unworn items, factual editorial narrative insights)
+    - `GET /api/analytics/categories` (Category distribution counts, percentages, and confirmed wears)
+    - `GET /api/analytics/most-worn` (Garments ranked by confirmed wear counts)
+    - `GET /api/analytics/least-worn` (Unworn or least-worn pieces for capsule rediscovery)
+    - `GET /api/analytics/monthly-activity` (6-month confirmed wear timeline histogram)
+  - [x] Account Security & Cascade Cleanup Endpoints (`/api/auth`):
+    - `PUT /api/auth/profile` (Update name and profile avatar)
+    - `PUT /api/auth/change-password` (Verify current password and hash update new password)
+    - `DELETE /api/auth/account` (Permanently purges `ClothingItem`, `Outfit`, `OutfitSchedule`, and `StylistConversation` documents before deleting `User`)
+  - [x] Seamless Navigation Integration: Wardrobe top member bar with profile avatar clickability, header action icons for Wardrobe Insights and Settings, and cross-screen routing
+  - [x] 76/76 automated backend integration tests passed (9 Auth + 12 Wardrobe + 10 Outfit + 10 Stylist + 11 Planner + 12 Weather + 12 Analytics)
   - [x] Zero TypeScript errors and verified Android and Web production exports

@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Dimensions,
   FlatList,
+  Image,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -23,6 +24,8 @@ import {
   LogOut,
   Sun,
   ArrowRight,
+  BarChart3,
+  Settings,
 } from 'lucide-react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
@@ -176,17 +179,25 @@ export default function WardrobeScreen() {
       <View style={styles.headerArea}>
         {/* Top Member Bar */}
         <View style={styles.topMemberBar}>
-          <View style={styles.userProfileRow}>
+          <Pressable
+            style={styles.userProfileRow}
+            onPress={() => router.push('/profile')}
+            accessibilityLabel="View profile"
+          >
             <View style={styles.avatarCircle}>
-              <Text style={styles.avatarInitial}>
-                {user?.fullName ? user.fullName.charAt(0).toUpperCase() : 'A'}
-              </Text>
+              {user?.profileImage ? (
+                <Image source={{ uri: user.profileImage }} style={styles.avatarImage} />
+              ) : (
+                <Text style={styles.avatarInitial}>
+                  {user?.fullName ? user.fullName.charAt(0).toUpperCase() : 'A'}
+                </Text>
+              )}
             </View>
             <View>
               <Text style={styles.greetingText}>Bonjour,</Text>
               <Text style={styles.userNameText}>{user?.fullName || 'Atelier Member'}</Text>
             </View>
-          </View>
+          </Pressable>
 
           <View style={styles.headerActionsRow}>
             <CustomIconButton
@@ -204,11 +215,18 @@ export default function WardrobeScreen() {
               accessibilityLabel="Filter favorites"
             />
             <CustomIconButton
-              icon={<LogOut size={16} color={colors.primaryText} strokeWidth={1.8} />}
-              onPress={handleLogout}
+              icon={<BarChart3 size={16} color={colors.primaryText} strokeWidth={1.8} />}
+              onPress={() => router.push('/insights')}
               variant="outline"
               size="sm"
-              accessibilityLabel="Sign out"
+              accessibilityLabel="Wardrobe analytics"
+            />
+            <CustomIconButton
+              icon={<Settings size={16} color={colors.primaryText} strokeWidth={1.8} />}
+              onPress={() => router.push('/settings')}
+              variant="outline"
+              size="sm"
+              accessibilityLabel="Settings"
             />
           </View>
         </View>
@@ -414,6 +432,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 10,
+    overflow: 'hidden',
+  },
+  avatarImage: {
+    width: '100%',
+    height: '100%',
   },
   avatarInitial: {
     fontFamily: fonts.serif.semiBold,

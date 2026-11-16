@@ -9,3 +9,5 @@ export * from './plannerService';
 export * from './notificationService';
 export * from './locationService';
 export * from './weatherService';
+export * from './analyticsService';
+export * from './profileService';
