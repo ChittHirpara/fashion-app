@@ -15,7 +15,7 @@ ReWear AI is an AI-powered personal fashion stylist and digital wardrobe applica
   - `Accent`: `#B49A7A` (Champagne Bronze / Warm Sand)
   - `Primary Text`: `#292722` (Deep Charcoal Espresso)
   - `Secondary Text`: `#888176` (Mineral Warm Taupe)
-  - `Surface White`: `#FFFFFF` (Crisp Accent Surface)
+  - `White`: `#FFFFFF` (Crisp Accent Surface)
   - `Border`: `#E7E0D6` (Hairline Separation)
 - **Typography**:
   - Headings & Editorial Display: **Cormorant Garamond** (Serif)
@@ -29,7 +29,9 @@ ReWear AI is an AI-powered personal fashion stylist and digital wardrobe applica
 - **Framework**: [React Native](https://reactnative.dev/) with [Expo SDK 58](https://expo.dev/)
 - **Routing**: [Expo Router v58](https://docs.expo.dev/router/introduction/) (File-based routing)
 - **Language**: [TypeScript](https://www.typescriptlang.org/) (Strict mode)
+- **State Persistence**: `@react-native-async-storage/async-storage`
 - **Animation**: [React Native Reanimated v4](https://docs.swmansion.com/react-native-reanimated/)
+- **Gradients**: `expo-linear-gradient` (Editorial photography scrims)
 - **Typography Packages**: `@expo-google-fonts/cormorant-garamond` & `@expo-google-fonts/dm-sans`
 - **Iconography**: [Lucide React Native](https://lucide.dev/) + `react-native-svg`
 - **Device & Layout**: `react-native-safe-area-context` + `react-native-screens`
@@ -42,11 +44,15 @@ ReWear AI is an AI-powered personal fashion stylist and digital wardrobe applica
 fashion-app/
 ├── app/                        # Expo Router file-based route hierarchy
 │   ├── _layout.tsx             # Root layout: font loading, splash orchestrator & providers
-│   ├── index.tsx               # Editorial splash screen & foundation showcase
-│   ├── (auth)/                 # Authentication route group (Phase 02)
+│   ├── index.tsx               # Entry router checking persisted onboarding state
+│   ├── onboarding.tsx          # Phase 02: 3 swipeable editorial slides with animated pagination
+│   ├── welcome.tsx             # Phase 02: Welcome screen with Sign In & Create Account
+│   ├── (auth)/                 # Authentication route group
 │   │   ├── _layout.tsx
-│   │   └── index.tsx
-│   └── (tabs)/                 # Main application tab group (Phase 02)
+│   │   ├── index.tsx
+│   │   ├── sign-in.tsx         # Phase 02: Sign-in route stub
+│   │   └── sign-up.tsx         # Phase 02: Sign-up route stub
+│   └── (tabs)/                 # Main application tab group (Upcoming Phase)
 │       ├── _layout.tsx
 │       └── index.tsx
 │
@@ -70,7 +76,8 @@ fashion-app/
 │   │   ├── useAppTheme.ts
 │   │   └── index.ts
 │   │
-│   ├── services/               # API, AI, and network services
+│   ├── services/               # API, storage & network services
+│   │   ├── onboardingStorage.ts# AsyncStorage onboarding persistence
 │   │   └── index.ts
 │   │
 │   ├── store/                  # Client state management
@@ -95,6 +102,15 @@ fashion-app/
 │   │
 │   └── assets/                 # App icons, splash screens, and images
 │
+├── assets/
+│   └── images/
+│       └── onboarding/         # Curated editorial fashion photography
+│           ├── wardrobe-rack.jpg
+│           ├── fashion-flatlay.jpg
+│           ├── ai-stylist.jpg
+│           ├── welcome-fashion.jpg
+│           └── LICENSE.md      # Unsplash royalty-free licensing attribution
+│
 ├── app.json                    # Expo configuration
 ├── babel.config.js             # Babel preset configuration
 ├── package.json                # Project dependencies and scripts
@@ -103,20 +119,25 @@ fashion-app/
 
 ---
 
-## Global Design System Foundation
+## Onboarding & Authentication Architecture (Phase 02)
 
-The design system is exposed through modular, strongly typed design tokens and reusable components:
+1. **State Persistence**:
+   - Implemented via `@react-native-async-storage/async-storage` in [src/services/onboardingStorage.ts](file:///c:/Users/CHITT/OneDrive/Desktop/fashion%20app/src/services/onboardingStorage.ts).
+   - Key: `@rewear_ai_onboarding_completed_v1`.
+   - First launch routes to `/onboarding`. Once completed or skipped, subsequent launches route directly to `/welcome`.
+   - Dedicated "Replay Onboarding" dev control on Welcome screen allows instant resetting for testing.
 
-### Reusable Components
+2. **The 3 Swipeable Slides** ([app/onboarding.tsx](file:///c:/Users/CHITT/OneDrive/Desktop/fashion%20app/app/onboarding.tsx)):
+   - **Slide 1**: *"Your wardrobe, reimagined."* — Digitize your closet and rediscover the clothes you already own. (Curated neutral clothing rack).
+   - **Slide 2**: *"Endless ways to wear."* — Let AI create beautiful outfit combinations for every occasion. (High-end fashion flat lay).
+   - **Slide 3**: *"Your personal AI stylist."* — Discover your signature style, thoughtfully curated just for you. (Editorial street-style fashion).
+   - Smooth Reanimated pagination indicator with active expanding luxury pills (`28px` active vs `8px` inactive).
+   - Sensible Android back navigation: pressing back on Slide 2/3 scrolls to the previous slide instead of closing the application.
 
-| Component | Description | Key Props |
-| :--- | :--- | :--- |
-| **`PrimaryButton`** | High-tactile editorial CTA | `variant` (`primary`, `accent`, `dark`), `size`, `loading`, `icon`, `fullWidth` |
-| **`SecondaryButton`** | Elegant outlined/ghost button | `variant` (`outline`, `ghost`, `soft`), `size`, `loading`, `icon` |
-| **`ScreenContainer`** | Safe-area aware screen wrapper | `scrollable`, `padded`, `statusBarStyle`, `keyboardAvoiding` |
-| **`SectionHeader`** | Serif heading with overline | `title`, `overline`, `subtitle`, `actionText`, `align` |
-| **`PremiumCard`** | Luxury elevated/tinted surface | `variant` (`elevated`, `outlined`, `tinted`, `flat`), `padding`, `onPress` |
-| **`CustomIconButton`** | Tactile circular/rounded icon button | `icon`, `variant`, `size`, `shape`, `badge` |
+3. **Welcome & Authentication Entry** ([app/welcome.tsx](file:///c:/Users/CHITT/OneDrive/Desktop/fashion%20app/app/welcome.tsx)):
+   - High-fashion editorial visual presentation with dual gradient scrims ensuring high contrast.
+   - Primary `"CREATE ACCOUNT"` and secondary `"SIGN IN"` actions.
+   - Navigates to actual route stubs ([app/(auth)/sign-up.tsx](file:///c:/Users/CHITT/OneDrive/Desktop/fashion%20app/app/(auth)/sign-up.tsx) and [app/(auth)/sign-in.tsx](file:///c:/Users/CHITT/OneDrive/Desktop/fashion%20app/app/(auth)/sign-in.tsx)).
 
 ---
 
@@ -173,5 +194,13 @@ npm run typecheck
   - [x] Reusable component library (`PrimaryButton`, `SecondaryButton`, `ScreenContainer`, `SectionHeader`, `PremiumCard`, `CustomIconButton`)
   - [x] Editorial splash & interactive design system showcase screen
   - [x] Verified Android bundling & 0 TypeScript errors
-- [ ] **Phase 02: Authentication & Wardrobe Architecture** (Upcoming)
-- [ ] **Phase 03: AI Styling Engine & Core Features** (Upcoming)
+- [x] **Phase 02: Premium Onboarding & Welcome Flow**
+  - [x] 3 swipeable editorial slides with animated expanding pagination pills
+  - [x] Curated royalty-free high-fashion photography with dual gradient scrims
+  - [x] AsyncStorage onboarding completion persistence (`@rewear_ai_onboarding_completed_v1`)
+  - [x] Luxury splash routing check (`app/index.tsx`)
+  - [x] Welcome screen with `"CREATE ACCOUNT"` & `"SIGN IN"`
+  - [x] Actual route stubs (`app/(auth)/sign-in.tsx` & `app/(auth)/sign-up.tsx`)
+  - [x] Adaptive layouts for compact Android screens & sensible back button handling
+- [ ] **Phase 03: Authentication Backend & Wardrobe Architecture** (Upcoming)
+- [ ] **Phase 04: AI Styling Engine & Core Features** (Upcoming)
