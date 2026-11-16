@@ -6,9 +6,9 @@ import { Platform } from 'react-native';
  */
 
 const getDevApiBaseUrl = (): string => {
-  // If explicitly configured via EXPO_PUBLIC_API_URL environment variable
+  // If explicitly configured via EXPO_PUBLIC_API_URL environment variable (stripping any trailing slash)
   if (process.env.EXPO_PUBLIC_API_URL) {
-    return process.env.EXPO_PUBLIC_API_URL;
+    return process.env.EXPO_PUBLIC_API_URL.replace(/\/+$/, '');
   }
 
   // Android Emulator uses 10.0.2.2 to reach the host machine's localhost

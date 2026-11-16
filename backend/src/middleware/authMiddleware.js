@@ -21,8 +21,8 @@ const protect = async (req, res, next) => {
       // Verify token
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-      // Find user by decoded token ID
-      const user = await User.findById(decoded.id);
+      // Find user by decoded token ID (excluding sensitive password hash)
+      const user = await User.findById(decoded.id).select('-passwordHash');
 
       if (!user) {
         return res.status(401).json({

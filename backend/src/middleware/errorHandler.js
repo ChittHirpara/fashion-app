@@ -31,6 +31,14 @@ const errorHandler = (err, req, res, next) => {
     });
   }
 
+  // Multer file upload errors
+  if (err.code === 'LIMIT_FILE_SIZE') {
+    return res.status(400).json({
+      success: false,
+      message: 'The uploaded file exceeds the 10 MB maximum size limit',
+    });
+  }
+
   // JWT error
   if (err.name === 'JsonWebTokenError' || err.name === 'TokenExpiredError') {
     return res.status(401).json({
