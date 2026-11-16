@@ -26,15 +26,25 @@ ReWear AI is an AI-powered personal fashion stylist and digital wardrobe applica
 
 ## Technology Stack
 
+### Mobile Frontend
 - **Framework**: [React Native](https://reactnative.dev/) with [Expo SDK 58](https://expo.dev/)
-- **Routing**: [Expo Router v58](https://docs.expo.dev/router/introduction/) (File-based routing)
+- **Routing**: [Expo Router v58](https://docs.expo.dev/router/introduction/) (File-based navigation)
 - **Language**: [TypeScript](https://www.typescriptlang.org/) (Strict mode)
+- **Secure Token Storage**: `expo-secure-store` (Hardware-backed encrypted storage for JWT)
 - **State Persistence**: `@react-native-async-storage/async-storage`
+- **HTTP Client**: `axios` with automatic Bearer token interceptor
 - **Animation**: [React Native Reanimated v4](https://docs.swmansion.com/react-native-reanimated/)
 - **Gradients**: `expo-linear-gradient` (Editorial photography scrims)
 - **Typography Packages**: `@expo-google-fonts/cormorant-garamond` & `@expo-google-fonts/dm-sans`
 - **Iconography**: [Lucide React Native](https://lucide.dev/) + `react-native-svg`
 - **Device & Layout**: `react-native-safe-area-context` + `react-native-screens`
+
+### Backend API (`backend/`)
+- **Runtime**: Node.js
+- **Web Framework**: Express.js
+- **Database**: MongoDB (Atlas or Local via Mongoose ODM)
+- **Authentication**: JWT (`jsonwebtoken`) + `bcryptjs` password hashing
+- **Security**: CORS, environment variables, centralized error handling
 
 ---
 
@@ -43,18 +53,19 @@ ReWear AI is an AI-powered personal fashion stylist and digital wardrobe applica
 ```
 fashion-app/
 ├── app/                        # Expo Router file-based route hierarchy
-│   ├── _layout.tsx             # Root layout: font loading, splash orchestrator & providers
-│   ├── index.tsx               # Entry router checking persisted onboarding state
-│   ├── onboarding.tsx          # Phase 02: 3 swipeable editorial slides with animated pagination
-│   ├── welcome.tsx             # Phase 02: Welcome screen with Sign In & Create Account
+│   ├── _layout.tsx             # Root layout: fonts, splash, AuthProvider & stack
+│   ├── index.tsx               # Entry router: intelligent session & onboarding routing
+│   ├── onboarding.tsx          # 3 swipeable editorial slides with animated pagination
+│   ├── welcome.tsx             # Welcome screen with Sign In & Create Account
+│   ├── style-profile.tsx       # Phase 03: 4-step personalized fashion style setup
 │   ├── (auth)/                 # Authentication route group
 │   │   ├── _layout.tsx
-│   │   ├── index.tsx
-│   │   ├── sign-in.tsx         # Phase 02: Sign-in route stub
-│   │   └── sign-up.tsx         # Phase 02: Sign-up route stub
-│   └── (tabs)/                 # Main application tab group (Upcoming Phase)
+│   │   ├── sign-in.tsx         # Phase 03: Login screen
+│   │   ├── sign-up.tsx         # Phase 03: Signup screen
+│   │   └── forgot-password.tsx # Phase 03: Password recovery screen
+│   └── (tabs)/                 # Main application tab group
 │       ├── _layout.tsx
-│       └── index.tsx
+│       └── index.tsx           # Home dashboard with member greeting & style summary
 │
 ├── src/                        # Modular application source
 │   ├── components/
@@ -63,24 +74,29 @@ fashion-app/
 │   │   │   ├── SecondaryButton.tsx
 │   │   │   ├── ScreenContainer.tsx
 │   │   │   ├── SectionHeader.tsx
-│   │   │   └── CustomIconButton.tsx
+│   │   │   ├── CustomIconButton.tsx
+│   │   │   └── InputField.tsx  # Phase 03: Editorial input with password toggle & validation
 │   │   ├── cards/              # Card variants
 │   │   │   └── PremiumCard.tsx
 │   │   └── navigation/         # Navigation components placeholder
 │   │
-│   ├── constants/              # Application and brand constants
+│   ├── constants/              # Application, brand, and API constants
 │   │   ├── brand.ts
+│   │   ├── api.ts              # Configurable API base URL (Android emulator/LAN/prod)
 │   │   └── index.ts
+│   │
+│   ├── context/                # Application state contexts
+│   │   └── AuthContext.tsx     # Phase 03: Session restoration, login, register, logout
 │   │
 │   ├── hooks/                  # Custom React hooks
 │   │   ├── useAppTheme.ts
 │   │   └── index.ts
 │   │
 │   ├── services/               # API, storage & network services
+│   │   ├── api.ts              # Axios instance with request/response interceptors
+│   │   ├── authService.ts      # Authentication & user profile API calls
+│   │   ├── tokenStorage.ts     # Expo SecureStore encrypted JWT storage
 │   │   ├── onboardingStorage.ts# AsyncStorage onboarding persistence
-│   │   └── index.ts
-│   │
-│   ├── store/                  # Client state management
 │   │   └── index.ts
 │   │
 │   ├── theme/                  # Global design tokens
@@ -92,56 +108,72 @@ fashion-app/
 │   │   ├── layout.ts
 │   │   └── index.ts
 │   │
-│   ├── types/                  # Shared TypeScript declarations
-│   │   ├── theme.ts
-│   │   ├── navigation.ts
-│   │   └── index.ts
-│   │
-│   ├── utils/                  # Cross-platform utility helpers
-│   │   └── index.ts
-│   │
-│   └── assets/                 # App icons, splash screens, and images
+│   └── types/                  # Shared TypeScript declarations
+│       ├── theme.ts
+│       ├── navigation.ts
+│       ├── auth.ts             # Phase 03: User, Credentials, and Profile interfaces
+│       └── index.ts
 │
-├── assets/
-│   └── images/
-│       └── onboarding/         # Curated editorial fashion photography
-│           ├── wardrobe-rack.jpg
-│           ├── fashion-flatlay.jpg
-│           ├── ai-stylist.jpg
-│           ├── welcome-fashion.jpg
-│           └── LICENSE.md      # Unsplash royalty-free licensing attribution
+├── backend/                    # Phase 03: Node.js Express & MongoDB API
+│   ├── .env.example
+│   ├── package.json
+│   ├── server.js               # Entry point
+│   ├── src/
+│   │   ├── app.js              # Express app setup, CORS, and route mounting
+│   │   ├── config/
+│   │   │   └── db.js           # Mongoose MongoDB connection
+│   │   ├── controllers/
+│   │   │   ├── authController.js # register, login, forgotPassword, getMe
+│   │   │   └── userController.js # getProfile, updateProfile
+│   │   ├── middleware/
+│   │   │   ├── authMiddleware.js # JWT Bearer token protection
+│   │   │   └── errorHandler.js   # Centralized error handler
+│   │   ├── models/
+│   │   │   └── User.js         # Mongoose User model with style profile & bcrypt
+│   │   └── routes/
+│   │       ├── authRoutes.js
+│   │       └── userRoutes.js
+│   └── tests/
+│       └── authTest.js         # Automated integration test suite (9 test cases)
 │
+├── .env.example                # Mobile environment template
 ├── app.json                    # Expo configuration
-├── babel.config.js             # Babel preset configuration
 ├── package.json                # Project dependencies and scripts
 └── tsconfig.json               # TypeScript strict configuration
 ```
 
 ---
 
-## Onboarding & Authentication Architecture (Phase 02)
+## Backend API Specification (Phase 03)
 
-1. **State Persistence**:
-   - Implemented via `@react-native-async-storage/async-storage` in [src/services/onboardingStorage.ts](file:///c:/Users/CHITT/OneDrive/Desktop/fashion%20app/src/services/onboardingStorage.ts).
-   - Key: `@rewear_ai_onboarding_completed_v1`.
-   - First launch routes to `/onboarding`. Once completed or skipped, subsequent launches route directly to `/welcome`.
-   - Dedicated "Replay Onboarding" dev control on Welcome screen allows instant resetting for testing.
+### Endpoints
 
-2. **The 3 Swipeable Slides** ([app/onboarding.tsx](file:///c:/Users/CHITT/OneDrive/Desktop/fashion%20app/app/onboarding.tsx)):
-   - **Slide 1**: *"Your wardrobe, reimagined."* — Digitize your closet and rediscover the clothes you already own. (Curated neutral clothing rack).
-   - **Slide 2**: *"Endless ways to wear."* — Let AI create beautiful outfit combinations for every occasion. (High-end fashion flat lay).
-   - **Slide 3**: *"Your personal AI stylist."* — Discover your signature style, thoughtfully curated just for you. (Editorial street-style fashion).
-   - Smooth Reanimated pagination indicator with active expanding luxury pills (`28px` active vs `8px` inactive).
-   - Sensible Android back navigation: pressing back on Slide 2/3 scrolls to the previous slide instead of closing the application.
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/auth/register` | Public | Create new account with full name, email & password |
+| `POST` | `/api/auth/login` | Public | Authenticate user & receive JWT token |
+| `POST` | `/api/auth/forgot-password` | Public | Request password recovery instructions |
+| `GET` | `/api/auth/me` | Protected | Fetch current authenticated user session |
+| `PUT` | `/api/users/profile` | Protected | Update personalized fashion style profile |
+| `GET` | `/api/users/profile` | Protected | Fetch personalized style profile |
+| `GET` | `/api/health` | Public | API health check |
 
-3. **Welcome & Authentication Entry** ([app/welcome.tsx](file:///c:/Users/CHITT/OneDrive/Desktop/fashion%20app/app/welcome.tsx)):
-   - High-fashion editorial visual presentation with dual gradient scrims ensuring high contrast.
-   - Primary `"CREATE ACCOUNT"` and secondary `"SIGN IN"` actions.
-   - Navigates to actual route stubs ([app/(auth)/sign-up.tsx](file:///c:/Users/CHITT/OneDrive/Desktop/fashion%20app/app/(auth)/sign-up.tsx) and [app/(auth)/sign-in.tsx](file:///c:/Users/CHITT/OneDrive/Desktop/fashion%20app/app/(auth)/sign-in.tsx)).
+### Running the Backend
+
+```bash
+cd backend
+npm install
+
+# Run backend integration tests (connects to MongoDB and tests all 9 endpoints)
+npm test
+
+# Start the server (runs on port 5000 by default)
+npm start
+```
 
 ---
 
-## Getting Started
+## Getting Started (Mobile App)
 
 ### Prerequisites
 
@@ -160,7 +192,7 @@ cd fashion-app
 npm install
 ```
 
-### Running the App
+### Running the Mobile App
 
 ```bash
 # Start Metro bundler with Expo interactive CLI
@@ -198,9 +230,16 @@ npm run typecheck
   - [x] 3 swipeable editorial slides with animated expanding pagination pills
   - [x] Curated royalty-free high-fashion photography with dual gradient scrims
   - [x] AsyncStorage onboarding completion persistence (`@rewear_ai_onboarding_completed_v1`)
-  - [x] Luxury splash routing check (`app/index.tsx`)
   - [x] Welcome screen with `"CREATE ACCOUNT"` & `"SIGN IN"`
-  - [x] Actual route stubs (`app/(auth)/sign-in.tsx` & `app/(auth)/sign-up.tsx`)
-  - [x] Adaptive layouts for compact Android screens & sensible back button handling
-- [ ] **Phase 03: Authentication Backend & Wardrobe Architecture** (Upcoming)
-- [ ] **Phase 04: AI Styling Engine & Core Features** (Upcoming)
+- [x] **Phase 03: Authentication Backend & Personal Style Profile**
+  - [x] Express.js & MongoDB backend with Mongoose User model & bcrypt hashing
+  - [x] JWT authentication (`POST /register`, `POST /login`, `POST /forgot-password`, `GET /me`)
+  - [x] Protected style profile endpoints (`PUT /profile`, `GET /profile`)
+  - [x] Mobile Axios client with auto-attaching Bearer token interceptor
+  - [x] Hardware-backed `expo-secure-store` JWT token storage
+  - [x] `AuthContext` with session restoration on application launch
+  - [x] Luxury Login, Signup, and Forgot Password screens with validation & password toggle
+  - [x] Multi-step Personal Style Profile setup (Styles, Colors, Occasions, Department)
+  - [x] Home Dashboard screen with user greeting, style summary, and sign out
+  - [x] 9/9 automated backend tests passed
+- [ ] **Phase 04: Digital Wardrobe & AI Styling Engine** (Upcoming)

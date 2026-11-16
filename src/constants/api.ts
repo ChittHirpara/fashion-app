@@ -1,0 +1,37 @@
+import { Platform } from 'react-native';
+
+/**
+ * ReWear AI - API Configuration
+ * Supports environment variables, Android emulators, iOS simulators, and physical devices.
+ */
+
+const getDevApiBaseUrl = (): string => {
+  // If explicitly configured via EXPO_PUBLIC_API_URL environment variable
+  if (process.env.EXPO_PUBLIC_API_URL) {
+    return process.env.EXPO_PUBLIC_API_URL;
+  }
+
+  // Android Emulator uses 10.0.2.2 to reach the host machine's localhost
+  if (Platform.OS === 'android') {
+    return 'http://10.0.2.2:5000/api';
+  }
+
+  // iOS simulator and Web default to localhost
+  return 'http://localhost:5000/api';
+};
+
+export const API_CONFIG = {
+  BASE_URL: getDevApiBaseUrl(),
+  TIMEOUT_MS: 15000,
+  ENDPOINTS: {
+    AUTH: {
+      REGISTER: '/auth/register',
+      LOGIN: '/auth/login',
+      FORGOT_PASSWORD: '/auth/forgot-password',
+      ME: '/auth/me',
+    },
+    USERS: {
+      PROFILE: '/users/profile',
+    },
+  },
+} as const;

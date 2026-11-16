@@ -1,57 +1,65 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { Sparkles } from 'lucide-react-native';
 
+import { useAuth } from '../src/context/AuthContext';
 import { hasCompletedOnboarding } from '../src/services/onboardingStorage';
 import { colors, fonts, fontSizes, letterSpacing, spacing } from '../src/theme';
 import { BRAND } from '../src/constants';
 
 /**
- * Root Application Entry & Onboarding Router
- * Reads AsyncStorage to route the user:
- * - First launch (or reset): routes to /onboarding
- * - Subsequent launches: routes to /welcome
- * Displays a refined luxury splash while checking persistence.
+ * Root Application Entry & Intelligent Session Router
+ * Determines user navigation state:
+ * 1. If returning authenticated user -> /(tabs) Home Dashboard
+ *    (or /style-profile if not yet completed)
+ * 2. If first-time visitor -> /onboarding
+ * 3. If returning unauthenticated visitor -> /welcome
  */
 export default function EntryScreen() {
   const router = useRouter();
-  const [checking, setChecking] = useState(true);
+  const { isLoading: isAuthLoading, isAuthenticated, user } = useAuth();
 
   useEffect(() => {
     let isMounted = true;
 
-    async function checkState() {
+    async function routeNavigation() {
+      if (isAuthLoading) return;
+
       try {
-        const completed = await hasCompletedOnboarding();
+        if (isAuthenticated && user) {
+          if (!user.styleProfileCompleted) {
+            router.replace('/style-profile');
+          } else {
+            router.replace('/(tabs)');
+          }
+          return;
+        }
+
+        const completedOnboarding = await hasCompletedOnboarding();
         if (!isMounted) return;
 
-        if (completed) {
+        if (completedOnboarding) {
           router.replace('/welcome');
         } else {
           router.replace('/onboarding');
         }
       } catch (error) {
-        console.warn('Error reading onboarding status:', error);
+        console.warn('[EntryScreen] Routing error:', error);
         if (isMounted) {
-          router.replace('/onboarding');
-        }
-      } finally {
-        if (isMounted) {
-          setChecking(false);
+          router.replace('/welcome');
         }
       }
     }
 
-    // Small delay to allow fonts and native splash to settle gracefully
-    const timer = setTimeout(checkState, 250);
+    const timer = setTimeout(routeNavigation, 200);
 
     return () => {
       isMounted = false;
       clearTimeout(timer);
     };
-  }, [router]);
+  }, [isAuthLoading, isAuthenticated, user, router]);
 
   return (
     <View style={styles.container}>
