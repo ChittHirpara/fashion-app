@@ -137,6 +137,42 @@ export default function RootLayout() {
                   animation: 'slide_from_right',
                 }}
               />
+              <Stack.Screen
+                name="admin/index"
+                options={{
+                  animation: 'slide_from_right',
+                }}
+              />
+              <Stack.Screen
+                name="admin/products"
+                options={{
+                  animation: 'slide_from_right',
+                }}
+              />
+              <Stack.Screen
+                name="admin/add-product"
+                options={{
+                  animation: 'slide_from_bottom',
+                }}
+              />
+              <Stack.Screen
+                name="admin/inventory"
+                options={{
+                  animation: 'slide_from_right',
+                }}
+              />
+              <Stack.Screen
+                name="admin/orders"
+                options={{
+                  animation: 'slide_from_right',
+                }}
+              />
+              <Stack.Screen
+                name="admin/customers"
+                options={{
+                  animation: 'slide_from_right',
+                }}
+              />
             </Stack>
           </ShopProvider>
         </AuthProvider>

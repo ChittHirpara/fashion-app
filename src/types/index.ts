@@ -8,3 +8,6 @@ export * from './planner';
 export * from './weather';
 export * from './analytics';
 export * from './shop';
+export * from './order';
+export * from './admin';
+

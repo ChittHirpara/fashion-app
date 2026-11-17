@@ -7,6 +7,7 @@ export interface User {
   fullName: string;
   email: string;
   profileImage?: string;
+  role?: 'customer' | 'admin';
   stylePreferences: string[];
   favoriteColors: string[];
   preferredCategories: string[];

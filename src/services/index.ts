@@ -17,3 +17,5 @@ export * from './cartService';
 export * from './addressService';
 export * from './orderService';
 export * from './paymentService';
+export * from './adminService';
+

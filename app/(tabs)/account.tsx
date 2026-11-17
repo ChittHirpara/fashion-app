@@ -122,10 +122,19 @@ export default function AccountScreen() {
               <Text style={styles.userEmail} numberOfLines={1}>
                 {user?.email || 'member@rewear.ai'}
               </Text>
-              <View style={styles.tierBadge}>
-                <Sparkles size={10} color={colors.accentDark} style={{ marginRight: 4 }} />
-                <Text style={styles.tierBadgeText}>REWEAR ATELIER MEMBER</Text>
-              </View>
+              {user?.role === 'admin' ? (
+                <View style={[styles.tierBadge, { backgroundColor: colors.shopPrimaryText }]}>
+                  <Shield size={10} color="#D4AF37" style={{ marginRight: 4 }} />
+                  <Text style={[styles.tierBadgeText, { color: colors.cardBackground }]}>
+                    ATELIER ADMINISTRATOR
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.tierBadge}>
+                  <Sparkles size={10} color={colors.accentDark} style={{ marginRight: 4 }} />
+                  <Text style={styles.tierBadgeText}>REWEAR ATELIER MEMBER</Text>
+                </View>
+              )}
             </View>
 
             <Pressable
@@ -361,6 +370,50 @@ export default function AccountScreen() {
               </Pressable>
             </View>
           </View>
+
+          {/* SECTION: ATELIER MANAGEMENT CONSOLE (ADMIN ONLY) */}
+          {user?.role === 'admin' && (
+            <View style={styles.menuSection}>
+              <Text
+                style={[
+                  styles.sectionKicker,
+                  { color: colors.shopPrimaryText, fontWeight: '700' },
+                ]}
+              >
+                ADMIN ATELIER MANAGEMENT
+              </Text>
+
+              <View
+                style={[
+                  styles.menuCard,
+                  { borderColor: colors.shopPrimaryText, borderWidth: 1.5 },
+                ]}
+              >
+                <Pressable
+                  style={styles.menuRow}
+                  onPress={() => router.push('/admin' as any)}
+                >
+                  <View
+                    style={[
+                      styles.iconCircle,
+                      { backgroundColor: colors.shopPrimaryText },
+                    ]}
+                  >
+                    <Shield size={16} color={colors.cardBackground} />
+                  </View>
+                  <View style={styles.menuTextCol}>
+                    <Text style={[styles.menuTitle, { fontWeight: '700' }]}>
+                      Atelier Management Console
+                    </Text>
+                    <Text style={styles.menuSub}>
+                      Overview KPIs, catalog, inventory & order fulfillment
+                    </Text>
+                  </View>
+                  <ChevronRight size={16} color={colors.shopPrimaryText} />
+                </Pressable>
+              </View>
+            </View>
+          )}
 
           {/* SECTION 3: SECURITY & ACCOUNT */}
           <View style={styles.menuSection}>
