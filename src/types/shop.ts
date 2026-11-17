@@ -36,6 +36,31 @@ export interface ProductColor {
   hex: string;
 }
 
+export interface ProductVariant {
+  id?: string;
+  sku: string;
+  color: string;
+  colorCode: string;
+  size: string;
+  price: number;
+  priceInPaise?: number;
+  compareAtPrice?: number | null;
+  compareAtPriceInPaise?: number | null;
+  stock: number;
+  inStock: boolean;
+  images: string[];
+  isActive?: boolean;
+}
+
+export interface SizeGuideItem {
+  size: string;
+  bustChest?: string;
+  waist?: string;
+  hip?: string;
+  length?: string;
+  sleeve?: string;
+}
+
 export interface Product {
   id: string;
   _id?: string;
@@ -56,9 +81,15 @@ export interface Product {
   additionalImages?: string[];
   description: string;
   composition?: string;
+  material?: string;
   care?: string;
+  careInstructions?: string;
+  fitInformation?: string;
+  sizeGuide?: SizeGuideItem[];
+  details?: string[];
   sizes: string[];
   colors: ProductColor[];
+  variants?: ProductVariant[];
   stock?: number;
   inStock?: boolean;
   isNewArrival?: boolean;
@@ -67,6 +98,28 @@ export interface Product {
   matchedWardrobePieces?: string[];
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface CompatibleWardrobeItem {
+  clothingItemId: string;
+  name: string;
+  category: string;
+  subcategory?: string;
+  imageUrl: string;
+  primaryColor: string;
+  colorMatches?: boolean;
+  reason: string;
+}
+
+export interface WardrobeMatchResponse {
+  success: boolean;
+  hasWardrobe: boolean;
+  productId: string;
+  productName: string;
+  compatibleItems: CompatibleWardrobeItem[];
+  possibleOutfitCount: number;
+  stylingSuggestions: string[];
+  message?: string;
 }
 
 export interface SubcategoryItem {
@@ -128,6 +181,7 @@ export interface CartItem {
   size: string;
   color: string;
   quantity: number;
+  sku?: string;
 }
 
 export interface WishlistItem {

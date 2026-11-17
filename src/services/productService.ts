@@ -5,6 +5,8 @@ import {
   ProductsResponse,
   CategoriesResponse,
   CategoryItem,
+  ProductVariant,
+  WardrobeMatchResponse,
 } from '../types/shop';
 import { PRODUCTS_CATALOG } from '../data/shopData';
 
@@ -20,7 +22,6 @@ export const productService = {
       return response.data;
     } catch (error) {
       console.warn('[ProductService] Backend getProducts failed, using local catalog fallback:', error);
-      // Client-side fallback filter
       let filtered = [...PRODUCTS_CATALOG];
 
       if (params.category && params.category !== 'all') {
@@ -80,6 +81,62 @@ export const productService = {
         (p) => p.id === idOrSlug || p.slug === idOrSlug
       );
       return fallback || null;
+    }
+  },
+
+  /**
+   * Fetch related atelier pieces
+   */
+  async getRelatedProducts(idOrSlug: string, limit = 4): Promise<Product[]> {
+    try {
+      const response = await apiClient.get<{ success: boolean; products: Product[] }>(
+        `/products/${idOrSlug}/related`,
+        { params: { limit } }
+      );
+      return response.data.products || [];
+    } catch (error) {
+      console.warn(`[ProductService] Failed to fetch related products for ${idOrSlug}:`, error);
+      return PRODUCTS_CATALOG.filter((p) => p.id !== idOrSlug && p.slug !== idOrSlug).slice(0, limit);
+    }
+  },
+
+  /**
+   * Fetch discrete product variants
+   */
+  async getProductVariants(idOrSlug: string): Promise<ProductVariant[]> {
+    try {
+      const response = await apiClient.get<{
+        success: boolean;
+        variants: ProductVariant[];
+      }>(`/products/${idOrSlug}/variants`);
+      return response.data.variants || [];
+    } catch (error) {
+      console.warn(`[ProductService] Failed to fetch variants for ${idOrSlug}:`, error);
+      return [];
+    }
+  },
+
+  /**
+   * Assess AI Wardrobe compatibility with user's actual digital wardrobe
+   */
+  async matchWardrobe(idOrSlug: string): Promise<WardrobeMatchResponse> {
+    try {
+      const response = await apiClient.post<WardrobeMatchResponse>(
+        `/products/${idOrSlug}/wardrobe-match`
+      );
+      return response.data;
+    } catch (error: any) {
+      console.warn(`[ProductService] Wardrobe match failed for ${idOrSlug}:`, error);
+      return {
+        success: false,
+        hasWardrobe: false,
+        productId: idOrSlug,
+        productName: '',
+        compatibleItems: [],
+        possibleOutfitCount: 0,
+        stylingSuggestions: [],
+        message: 'Could not connect to digital wardrobe.',
+      };
     }
   },
 

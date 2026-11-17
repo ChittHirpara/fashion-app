@@ -1,6 +1,8 @@
 const mongoose = require('mongoose');
 const Product = require('../models/Product');
+const { ClothingItem } = require('../models/ClothingItem');
 const { CATEGORIES_CONFIG, ALL_SUBCATEGORIES } = require('../config/categories');
+const { matchProductWithWardrobe } = require('../services/wardrobeMatcher');
 
 /**
  * Helper to escape regex special characters for safe search queries
@@ -16,6 +18,25 @@ const escapeRegex = (str) => {
  */
 const formatPublicProduct = (doc) => {
   const p = doc.toObject ? doc.toObject({ virtuals: true }) : doc;
+
+  const formattedVariants = (p.variants || [])
+    .filter((v) => v.isActive !== false)
+    .map((v) => ({
+      id: v._id ? v._id.toString() : undefined,
+      sku: v.sku,
+      color: v.color,
+      colorCode: v.colorCode,
+      size: v.size,
+      price: typeof v.price === 'number' ? Math.round(v.price / 100) : p.priceInRupees,
+      priceInPaise: v.price,
+      compareAtPrice: typeof v.compareAtPrice === 'number' ? Math.round(v.compareAtPrice / 100) : null,
+      compareAtPriceInPaise: v.compareAtPrice || null,
+      stock: v.stock || 0,
+      inStock: (v.stock || 0) > 0,
+      images: v.images || [],
+      isActive: Boolean(v.isActive),
+    }));
+
   return {
     id: p._id.toString(),
     _id: p._id.toString(),
@@ -37,9 +58,17 @@ const formatPublicProduct = (doc) => {
     sizes: p.sizes || [],
     stock: p.stock || 0,
     inStock: (p.stock || 0) > 0,
+    variants: formattedVariants,
     collection: p.collectionName || 'Quiet Luxury',
-    composition: p.composition || '',
-    care: p.care || '',
+    composition: p.composition || p.material || '',
+    material: p.material || p.composition || '',
+    care: p.care || p.careInstructions || '',
+    careInstructions: p.careInstructions || p.care || '',
+    fitInformation:
+      p.fitInformation ||
+      'Tailored relaxed silhouette. Designed for an effortless contemporary drape.',
+    sizeGuide: p.sizeGuide || [],
+    details: p.details || [],
     isFeatured: Boolean(p.isFeatured),
     isNewArrival: Boolean(p.isNewArrival),
     matchedWardrobePieces: p.matchedWardrobePieces || [],
@@ -110,13 +139,11 @@ const getProducts = async (req, res, next) => {
     }
 
     // Price filtering (converted to minor-units paise)
-    // Supports rupee inputs (e.g. minPrice=2000 => 200000 paise)
     if (minPrice !== undefined || maxPrice !== undefined) {
       query.price = {};
       if (minPrice !== undefined) {
         const minVal = Number(minPrice);
         if (!isNaN(minVal) && minVal >= 0) {
-          // If value is small, treat as rupees; if >= 100000, treat as already paise
           const minPaise = minVal > 100000 ? Math.round(minVal) : Math.round(minVal * 100);
           query.price.$gte = minPaise;
         }
@@ -133,11 +160,14 @@ const getProducts = async (req, res, next) => {
       }
     }
 
-    // Size filter
+    // Size filter (checks sizes array and variants.size)
     if (size && typeof size === 'string') {
       const sanitizedSize = escapeRegex(size);
       if (sanitizedSize) {
-        query.sizes = { $in: [new RegExp(`^${sanitizedSize}$`, 'i')] };
+        query.$or = [
+          { sizes: { $in: [new RegExp(`^${sanitizedSize}$`, 'i')] } },
+          { 'variants.size': new RegExp(`^${sanitizedSize}$`, 'i') },
+        ];
       }
     }
 
@@ -145,7 +175,10 @@ const getProducts = async (req, res, next) => {
     if (color && typeof color === 'string') {
       const sanitizedColor = escapeRegex(color);
       if (sanitizedColor) {
-        query['colors.name'] = { $regex: new RegExp(sanitizedColor, 'i') };
+        query.$or = [
+          { 'colors.name': { $regex: new RegExp(sanitizedColor, 'i') } },
+          { 'variants.color': { $regex: new RegExp(sanitizedColor, 'i') } },
+        ];
       }
     }
 
@@ -210,7 +243,7 @@ const getProducts = async (req, res, next) => {
 };
 
 /**
- * @desc    Get single product by ID or Slug
+ * @desc    Get single product by ID or Slug with active variants & size guide
  * @route   GET /api/products/:id
  * @access  Public
  */
@@ -250,13 +283,139 @@ const getProductById = async (req, res, next) => {
 };
 
 /**
+ * @desc    Get related atelier pieces in same category or collection
+ * @route   GET /api/products/:id/related
+ * @access  Public
+ */
+const getRelatedProducts = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const isMongoId = mongoose.Types.ObjectId.isValid(id);
+    const query = {
+      isActive: true,
+      ...(isMongoId ? { _id: id } : { slug: id.toLowerCase().trim() }),
+    };
+
+    const product = await Product.findOne(query);
+
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        message: 'Product not found',
+      });
+    }
+
+    const limit = Math.min(10, Math.max(1, parseInt(req.query.limit, 10) || 4));
+
+    // Find pieces sharing category or collection, excluding current product
+    const related = await Product.find({
+      isActive: true,
+      _id: { $ne: product._id },
+      $or: [
+        { category: product.category },
+        { subcategory: product.subcategory },
+        { collectionName: product.collectionName },
+      ],
+    })
+      .sort({ isFeatured: -1, createdAt: -1 })
+      .limit(limit);
+
+    return res.status(200).json({
+      success: true,
+      count: related.length,
+      products: related.map(formatPublicProduct),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * @desc    Get discrete active variants for a product
+ * @route   GET /api/products/:id/variants
+ * @access  Public
+ */
+const getProductVariants = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const isMongoId = mongoose.Types.ObjectId.isValid(id);
+    const query = {
+      isActive: true,
+      ...(isMongoId ? { _id: id } : { slug: id.toLowerCase().trim() }),
+    };
+
+    const product = await Product.findOne(query);
+
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        message: 'Product not found',
+      });
+    }
+
+    const formatted = formatPublicProduct(product);
+
+    return res.status(200).json({
+      success: true,
+      productId: product._id.toString(),
+      totalVariants: formatted.variants.length,
+      inStock: formatted.inStock,
+      variants: formatted.variants,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * @desc    Assess AI wardrobe compatibility with user's actual digital wardrobe
+ * @route   POST /api/products/:id/wardrobe-match
+ * @access  Private (Authenticated User)
+ */
+const wardrobeMatchProduct = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user._id || req.user.id;
+
+    const isMongoId = mongoose.Types.ObjectId.isValid(id);
+    const query = {
+      isActive: true,
+      ...(isMongoId ? { _id: id } : { slug: id.toLowerCase().trim() }),
+    };
+
+    const product = await Product.findOne(query);
+
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        message: 'Product not found or unavailable',
+      });
+    }
+
+    // Fetch user's authentic digital wardrobe
+    const wardrobeItems = await ClothingItem.find({ userId }).sort({ createdAt: -1 });
+
+    // Run neural wardrobe matching engine
+    const matchResult = await matchProductWithWardrobe(product, wardrobeItems);
+
+    return res.status(200).json({
+      success: true,
+      productId: product._id.toString(),
+      productName: product.name,
+      ...matchResult,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
  * @desc    Get dynamic authoritative categories with real MongoDB product counts
  * @route   GET /api/products/categories
  * @access  Public
  */
 const getCategories = async (req, res, next) => {
   try {
-    // Aggregate actual counts for active products
     const [categoryCounts, subcategoryCounts, totalActiveCount, newArrivalsCount] =
       await Promise.all([
         Product.aggregate([
@@ -281,13 +440,11 @@ const getCategories = async (req, res, next) => {
       subCountMap[s._id] = s.count;
     });
 
-    // Clothing virtual count (sum of all garments)
     const clothingCount =
       (catCountMap['clothing'] || 0) +
       (catCountMap['women'] || 0) +
       (catCountMap['men'] || 0);
 
-    // Merge actual authoritative counts with CATEGORIES_CONFIG
     const categories = CATEGORIES_CONFIG.map((cat) => {
       let count = 0;
       if (cat.id === 'all') {
@@ -428,6 +585,9 @@ const getNewArrivals = async (req, res, next) => {
 module.exports = {
   getProducts,
   getProductById,
+  getRelatedProducts,
+  getProductVariants,
+  wardrobeMatchProduct,
   getCategories,
   searchProducts,
   getFeaturedProducts,
