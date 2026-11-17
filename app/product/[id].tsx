@@ -217,8 +217,8 @@ export default function ProductDetailScreen() {
   const selectedVariantStock = selectedVariant
     ? selectedVariant.stock
     : product.stock !== undefined
-    ? product.stock
-    : 10;
+      ? product.stock
+      : 10;
   const isSelectedVariantOutOfStock = selectedVariantStock === 0;
 
   const handleAddToCart = async () => {

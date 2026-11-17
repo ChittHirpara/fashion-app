@@ -21,6 +21,7 @@ import {
   Lock,
   LogOut,
   Mail,
+  MapPin,
   MessageSquare,
   Package,
   Settings,
@@ -277,6 +278,38 @@ export default function AccountScreen() {
             <Text style={styles.sectionKicker}>SHOPPING & ATELIER</Text>
 
             <View style={styles.menuCard}>
+              <Pressable
+                style={styles.menuRow}
+                onPress={() => router.push('/orders' as any)}
+              >
+                <View style={styles.iconCircle}>
+                  <Package size={16} color={colors.shopPrimaryText} />
+                </View>
+                <View style={styles.menuTextCol}>
+                  <Text style={styles.menuTitle}>My Orders & Dispatches</Text>
+                  <Text style={styles.menuSub}>Track timeline, status, and view invoices</Text>
+                </View>
+                <ChevronRight size={16} color={colors.shopSecondaryText} />
+              </Pressable>
+
+              <View style={styles.rowDivider} />
+
+              <Pressable
+                style={styles.menuRow}
+                onPress={() => router.push('/addresses' as any)}
+              >
+                <View style={styles.iconCircle}>
+                  <MapPin size={16} color={colors.shopPrimaryText} />
+                </View>
+                <View style={styles.menuTextCol}>
+                  <Text style={styles.menuTitle}>Saved Destinations</Text>
+                  <Text style={styles.menuSub}>Manage delivery addresses & postal PINs</Text>
+                </View>
+                <ChevronRight size={16} color={colors.shopSecondaryText} />
+              </Pressable>
+
+              <View style={styles.rowDivider} />
+
               <Pressable
                 style={styles.menuRow}
                 onPress={() => router.push('/cart')}

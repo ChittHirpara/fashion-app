@@ -121,35 +121,7 @@ export default function CartScreen() {
       return;
     }
 
-    Alert.alert(
-      'Order Confirmation',
-      `Thank you for styling with ReWear AI Atelier.\n\nTotal: ₹ ${cartTotal.toLocaleString(
-        'en-IN'
-      )}\n\nYour garments will be dispatched with carbon-neutral shipping and automatically integrated into your digital closet!`,
-      [
-        {
-          text: 'Complete Order',
-          onPress: async () => {
-            await clearCart();
-            Alert.alert(
-              'Order Confirmed',
-              'Your garments are preparing for atelier shipment. Check My Closet to see them integrated!',
-              [
-                {
-                  text: 'View My Closet',
-                  onPress: () => router.replace('/(tabs)/closet'),
-                },
-                {
-                  text: 'Done',
-                  style: 'cancel',
-                },
-              ]
-            );
-          },
-        },
-        { text: 'Review Bag', style: 'cancel' },
-      ]
-    );
+    router.push('/checkout');
   };
 
   const renderEmptyState = () => (

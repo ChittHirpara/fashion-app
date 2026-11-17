@@ -1,6 +1,55 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
+const addressSchema = new mongoose.Schema(
+  {
+    fullName: {
+      type: String,
+      required: [true, 'Full name is required'],
+      trim: true,
+      maxlength: [100, 'Full name cannot exceed 100 characters'],
+    },
+    phoneNumber: {
+      type: String,
+      required: [true, 'Phone number is required'],
+      match: [/^[6-9]\d{9}$/, 'Please enter a valid 10-digit Indian phone number starting with 6-9'],
+      trim: true,
+    },
+    addressLine: {
+      type: String,
+      required: [true, 'Address line is required'],
+      trim: true,
+      maxlength: [250, 'Address line cannot exceed 250 characters'],
+    },
+    city: {
+      type: String,
+      required: [true, 'City is required'],
+      trim: true,
+    },
+    state: {
+      type: String,
+      required: [true, 'State is required'],
+      trim: true,
+    },
+    postalCode: {
+      type: String,
+      required: [true, 'Postal PIN code is required'],
+      match: [/^\d{6}$/, 'Please enter a valid 6-digit Indian PIN code'],
+      trim: true,
+    },
+    country: {
+      type: String,
+      default: 'India',
+      trim: true,
+    },
+    isDefault: {
+      type: Boolean,
+      default: false,
+    },
+  },
+  { _id: true, timestamps: true }
+);
+
 const userSchema = new mongoose.Schema(
   {
     fullName: {
@@ -57,6 +106,10 @@ const userSchema = new mongoose.Schema(
     onboardingCompleted: {
       type: Boolean,
       default: true,
+    },
+    addresses: {
+      type: [addressSchema],
+      default: [],
     },
     resetPasswordToken: {
       type: String,

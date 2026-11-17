@@ -83,6 +83,36 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
+                name="checkout"
+                options={{
+                  animation: 'slide_from_right',
+                }}
+              />
+              <Stack.Screen
+                name="order-confirmation"
+                options={{
+                  animation: 'fade',
+                }}
+              />
+              <Stack.Screen
+                name="orders/index"
+                options={{
+                  animation: 'slide_from_right',
+                }}
+              />
+              <Stack.Screen
+                name="orders/[id]"
+                options={{
+                  animation: 'slide_from_right',
+                }}
+              />
+              <Stack.Screen
+                name="addresses"
+                options={{
+                  animation: 'slide_from_right',
+                }}
+              />
+              <Stack.Screen
                 name="product/[id]"
                 options={{
                   animation: 'slide_from_right',
