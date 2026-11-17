@@ -14,6 +14,8 @@ const plannerRoutes = require('./routes/plannerRoutes');
 const weatherRoutes = require('./routes/weatherRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
 const productRoutes = require('./routes/productRoutes');
+const wishlistRoutes = require('./routes/wishlistRoutes');
+const cartRoutes = require('./routes/cartRoutes');
 
 const app = express();
 
@@ -95,6 +97,8 @@ app.use('/api/planner', plannerRoutes);
 app.use('/api/weather', weatherRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/products', productRoutes);
+app.use('/api/wishlist', wishlistRoutes);
+app.use('/api/cart', cartRoutes);
 
 // 404 Route Handler
 app.use((req, res) => {

@@ -11,3 +11,6 @@ export * from './locationService';
 export * from './weatherService';
 export * from './analyticsService';
 export * from './profileService';
+export * from './productService';
+export * from './wishlistService';
+export * from './cartService';

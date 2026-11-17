@@ -5,7 +5,7 @@ import {
   FlatList,
   Image,
   Pressable,
-  ScrollView,
+  RefreshControl,
   StyleSheet,
   Text,
   View,
@@ -13,8 +13,9 @@ import {
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  AlertCircle,
   ArrowRight,
-  Check,
+  Heart,
   Minus,
   Plus,
   ShieldCheck,
@@ -23,7 +24,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react-native';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { useShop } from '../src/context/ShopContext';
 import { CartItem } from '../src/types/shop';
@@ -32,7 +33,6 @@ import {
   fonts,
   fontSizes,
   letterSpacing,
-  shadows,
   spacing,
 } from '../src/theme';
 
@@ -41,42 +41,113 @@ export default function CartScreen() {
   const insets = useSafeAreaInsets();
   const {
     cart,
+    cartSummary,
     removeFromCart,
     updateCartQuantity,
+    moveToWishlist,
     cartCount,
     cartSubtotal,
+    cartDeliveryFee,
+    cartTotal,
     clearCart,
+    refreshShopState,
   } = useShop();
 
-  const [checkingOut, setCheckingOut] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [updatingItemId, setUpdatingItemId] = useState<string | null>(null);
 
-  const shippingCost = cartSubtotal >= 3000 || cartSubtotal === 0 ? 0 : 490;
-  const orderTotal = cartSubtotal + shippingCost;
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refreshShopState();
+    setRefreshing(false);
+  };
+
+  const handleDecreaseQuantity = async (item: CartItem) => {
+    const itemId = (item.id || item._id) as string;
+    if (item.quantity <= 1) {
+      Alert.alert(
+        'Remove Garment',
+        `Remove "${item.product.name}" from your shopping bag?`,
+        [
+          { text: 'Keep in Bag', style: 'cancel' },
+          {
+            text: 'Remove',
+            style: 'destructive',
+            onPress: () => removeFromCart(itemId, item.size),
+          },
+        ]
+      );
+      return;
+    }
+
+    setUpdatingItemId(itemId);
+    await updateCartQuantity(itemId, item.quantity - 1);
+    setUpdatingItemId(null);
+  };
+
+  const handleIncreaseQuantity = async (item: CartItem) => {
+    const itemId = (item.id || item._id) as string;
+    if (
+      typeof item.availableStock === 'number' &&
+      item.quantity >= item.availableStock
+    ) {
+      Alert.alert(
+        'Limited Availability',
+        `Only ${item.availableStock} pieces are currently available in this size & color.`
+      );
+      return;
+    }
+
+    setUpdatingItemId(itemId);
+    const res = await updateCartQuantity(itemId, item.quantity + 1);
+    setUpdatingItemId(null);
+    if (res && !res.success && res.message) {
+      Alert.alert('Bag Notice', res.message);
+    }
+  };
+
+  const handleMoveToWishlist = async (item: CartItem) => {
+    await moveToWishlist(item);
+  };
 
   const handleCheckout = () => {
+    // Check if any items are out of stock
+    const outOfStockItems = cart.filter((i) => i.isOutOfStock);
+    if (outOfStockItems.length > 0) {
+      Alert.alert(
+        'Unavailable Items',
+        'One or more garments in your bag are currently out of stock. Please remove them or save them for later before proceeding to checkout.'
+      );
+      return;
+    }
+
     Alert.alert(
       'Order Confirmation',
-      `Thank you for styling with ReWear AI Atelier.\n\nTotal: ₹ ${orderTotal.toLocaleString(
+      `Thank you for styling with ReWear AI Atelier.\n\nTotal: ₹ ${cartTotal.toLocaleString(
         'en-IN'
-      )}\n\nYour items will be dispatched with carbon-neutral shipping and automatically added to your digital closet!`,
+      )}\n\nYour garments will be dispatched with carbon-neutral shipping and automatically integrated into your digital closet!`,
       [
         {
           text: 'Complete Order',
-          onPress: () => {
-            clearCart();
+          onPress: async () => {
+            await clearCart();
             Alert.alert(
-              'Order Placed',
+              'Order Confirmed',
               'Your garments are preparing for atelier shipment. Check My Closet to see them integrated!',
               [
                 {
                   text: 'View My Closet',
                   onPress: () => router.replace('/(tabs)/closet'),
                 },
+                {
+                  text: 'Done',
+                  style: 'cancel',
+                },
               ]
             );
           },
         },
-        { text: 'Continue Shopping', style: 'cancel' },
+        { text: 'Review Bag', style: 'cancel' },
       ]
     );
   };
@@ -84,100 +155,223 @@ export default function CartScreen() {
   const renderEmptyState = () => (
     <View style={styles.emptyContainer}>
       <View style={styles.emptyIconCircle}>
-        <ShoppingBag size={34} color={colors.accentDark} strokeWidth={1.5} />
+        <ShoppingBag size={32} color={colors.accentDark} strokeWidth={1.5} />
       </View>
-      <Text style={styles.emptyTitle}>YOUR SHOPPING BAG IS EMPTY</Text>
+      <Text style={styles.emptyTitle}>YOUR BAG IS EMPTY</Text>
       <Text style={styles.emptySubtitle}>
-        Explore the latest Autumn / Winter collection and find timeless tailored
-        pieces that harmonize with your digital closet.
+        Explore the latest Autumn / Winter edit and discover timeless tailored pieces that harmonize with your digital closet.
       </Text>
       <Pressable
-        style={styles.startShoppingBtn}
-        onPress={() => router.replace('/(tabs)/shop')}
+        style={styles.continueShoppingBtn}
+        onPress={() => {
+          if (router.canGoBack()) {
+            router.back();
+          } else {
+            router.replace('/(tabs)/shop');
+          }
+        }}
         accessibilityRole="button"
-        accessibilityLabel="Start shopping"
+        accessibilityLabel="Continue shopping"
       >
-        <Text style={styles.startShoppingBtnText}>DISCOVER NEW ARRIVALS</Text>
+        <Text style={styles.continueShoppingBtnText}>CONTINUE SHOPPING</Text>
         <ArrowRight size={14} color={colors.white} style={{ marginLeft: 6 }} />
       </Pressable>
     </View>
   );
 
-  const renderCartItem = ({ item, index }: { item: CartItem; index: number }) => (
-    <Animated.View
-      entering={FadeInDown.delay(index * 30).duration(260)}
-      style={styles.cartItemRow}
-    >
-      <Pressable
-        style={styles.itemImageWrap}
-        onPress={() =>
-          router.push({
-            pathname: '/product/[id]',
-            params: { id: item.product.id },
-          })
-        }
+  const renderCartItem = ({ item, index }: { item: CartItem; index: number }) => {
+    const itemId = (item.id || item._id) as string;
+    const isUpdating = updatingItemId === itemId;
+    const itemPrice = item.price || item.product.price || 0;
+    const lineTotal = itemPrice * item.quantity;
+    const isOutOfStock = !!item.isOutOfStock;
+    const exceedsStock = !!item.exceedsStock;
+
+    return (
+      <Animated.View
+        entering={FadeInDown.delay(index * 30).duration(260)}
+        style={[
+          styles.cartItemRow,
+          isOutOfStock && styles.cartItemRowOutOfStock,
+        ]}
       >
-        <Image
-          source={{ uri: item.product.imageUrl }}
-          style={styles.itemImage}
-          resizeMode="cover"
-        />
-      </Pressable>
+        {/* Product Thumbnail */}
+        <Pressable
+          style={styles.itemImageWrap}
+          onPress={() =>
+            router.push({
+              pathname: '/product/[id]',
+              params: { id: item.product.id || (item.product as any)._id },
+            })
+          }
+          accessibilityRole="button"
+          accessibilityLabel={`View ${item.product.name}`}
+        >
+          <Image
+            source={{ uri: item.product.imageUrl }}
+            style={styles.itemImage}
+            resizeMode="cover"
+          />
+        </Pressable>
 
-      <View style={styles.itemInfoCol}>
-        <View style={styles.itemHeaderRow}>
-          <Text style={styles.itemName} numberOfLines={1}>
-            {item.product.name}
-          </Text>
-          <Pressable
-            onPress={() => removeFromCart(item.product.id, item.size)}
-            style={styles.deleteBtn}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Remove item"
-          >
-            <Trash2 size={16} color={colors.shopSecondaryText} />
-          </Pressable>
-        </View>
-
-        <Text style={styles.itemSub}>{item.product.collection.toUpperCase()}</Text>
-
-        <View style={styles.specsRow}>
-          <Text style={styles.specPill}>SIZE: {item.size}</Text>
-          <Text style={styles.specPill}>COLOR: {item.color.toUpperCase()}</Text>
-        </View>
-
-        <View style={styles.bottomPriceRow}>
-          <Text style={styles.priceText}>
-            ₹ {(item.product.price * item.quantity).toLocaleString('en-IN')}
-          </Text>
-
-          {/* Stepper */}
-          <View style={styles.stepperContainer}>
+        {/* Product Details & Stepper */}
+        <View style={styles.itemInfoCol}>
+          <View style={styles.itemHeaderRow}>
+            <Text style={styles.itemName} numberOfLines={1}>
+              {item.product.name}
+            </Text>
             <Pressable
-              style={styles.stepperBtn}
-              onPress={() =>
-                updateCartQuantity(item.product.id, item.size, item.quantity - 1)
-              }
-              hitSlop={6}
+              onPress={() => removeFromCart(itemId, item.size)}
+              style={styles.deleteBtn}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Remove item"
             >
-              <Minus size={12} color={colors.shopPrimaryText} />
+              <Trash2 size={16} color={colors.shopSecondaryText} />
             </Pressable>
-            <Text style={styles.stepperValue}>{item.quantity}</Text>
+          </View>
+
+          <Text style={styles.itemSub}>
+            {((item.product.collection as string) || 'ATELIER').toUpperCase()}
+          </Text>
+
+          {/* Size & Color Specs */}
+          <View style={styles.specsRow}>
+            <View style={styles.specPill}>
+              <Text style={styles.specPillText}>SIZE: {item.size}</Text>
+            </View>
+            <View style={styles.specPill}>
+              <Text style={styles.specPillText}>COLOR: {item.color.toUpperCase()}</Text>
+            </View>
+          </View>
+
+          {/* Stock Warning Banner */}
+          {isOutOfStock ? (
+            <View style={styles.warningPill}>
+              <AlertCircle size={12} color="#D9383A" style={{ marginRight: 4 }} />
+              <Text style={styles.warningPillText}>Currently out of stock</Text>
+            </View>
+          ) : exceedsStock ? (
+            <View style={styles.warningPill}>
+              <AlertCircle size={12} color="#D97706" style={{ marginRight: 4 }} />
+              <Text style={styles.warningPillText}>
+                Only {item.availableStock} remaining in stock
+              </Text>
+            </View>
+          ) : null}
+
+          {/* Price & Stepper Row */}
+          <View style={styles.bottomPriceRow}>
+            <View>
+              <Text style={styles.priceText}>
+                ₹ {lineTotal.toLocaleString('en-IN')}
+              </Text>
+              {item.quantity > 1 && (
+                <Text style={styles.unitPriceText}>
+                  ₹ {itemPrice.toLocaleString('en-IN')} each
+                </Text>
+              )}
+            </View>
+
+            {/* Quantity Stepper */}
+            <View style={styles.stepperContainer}>
+              <Pressable
+                style={styles.stepperBtn}
+                onPress={() => handleDecreaseQuantity(item)}
+                disabled={isUpdating}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel="Decrease quantity"
+              >
+                <Minus size={12} color={colors.shopPrimaryText} />
+              </Pressable>
+              <Text style={styles.stepperValue}>{item.quantity}</Text>
+              <Pressable
+                style={styles.stepperBtn}
+                onPress={() => handleIncreaseQuantity(item)}
+                disabled={isUpdating || isOutOfStock}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel="Increase quantity"
+              >
+                <Plus size={12} color={colors.shopPrimaryText} />
+              </Pressable>
+            </View>
+          </View>
+
+          {/* Save For Later Action */}
+          <View style={styles.secondaryActionsRow}>
             <Pressable
-              style={styles.stepperBtn}
-              onPress={() =>
-                updateCartQuantity(item.product.id, item.size, item.quantity + 1)
-              }
-              hitSlop={6}
+              style={styles.saveForLaterBtn}
+              onPress={() => handleMoveToWishlist(item)}
+              accessibilityRole="button"
+              accessibilityLabel="Save for later"
             >
-              <Plus size={12} color={colors.shopPrimaryText} />
+              <Heart size={12} color={colors.shopSecondaryText} style={{ marginRight: 4 }} />
+              <Text style={styles.saveForLaterText}>SAVE FOR LATER</Text>
             </Pressable>
           </View>
         </View>
+      </Animated.View>
+    );
+  };
+
+  const renderFooter = () => {
+    const isFree = cartSummary.isDeliveryFree;
+    const remainingForFree = Math.max(0, 3000 - cartSubtotal);
+
+    return (
+      <View style={styles.summaryCard}>
+        {/* Complimentary Delivery Progress Banner */}
+        <View style={styles.deliveryProgressBanner}>
+          <Sparkles size={14} color={colors.accentDark} style={{ marginRight: 6 }} />
+          <Text style={styles.deliveryProgressText}>
+            {isFree
+              ? 'Complimentary Atelier Delivery Unlocked'
+              : `Add ₹ ${remainingForFree.toLocaleString('en-IN')} more for Complimentary Delivery`}
+          </Text>
+        </View>
+
+        {/* Subtotal */}
+        <View style={styles.summaryRow}>
+          <Text style={styles.summaryLabel}>SUBTOTAL</Text>
+          <Text style={styles.summaryValue}>
+            ₹ {cartSubtotal.toLocaleString('en-IN')}
+          </Text>
+        </View>
+
+        {/* Delivery Fee */}
+        <View style={styles.summaryRow}>
+          <Text style={styles.summaryLabel}>DELIVERY</Text>
+          <Text style={[styles.summaryValue, isFree && styles.summaryValueFree]}>
+            {isFree ? 'COMPLIMENTARY' : `₹ ${cartDeliveryFee.toLocaleString('en-IN')}`}
+          </Text>
+        </View>
+
+        <View style={styles.summaryDivider} />
+
+        {/* Estimated Total */}
+        <View style={styles.summaryRowTotal}>
+          <Text style={styles.totalLabel}>TOTAL</Text>
+          <Text style={styles.totalValue}>
+            ₹ {cartTotal.toLocaleString('en-IN')}
+          </Text>
+        </View>
+
+        <Text style={styles.taxNotice}>
+          All taxes, duties and carbon-neutral packaging included.
+        </Text>
+
+        {/* Atelier Commitment Guarantee */}
+        <View style={styles.guaranteeRow}>
+          <ShieldCheck size={14} color={colors.shopSecondaryText} style={{ marginRight: 6 }} />
+          <Text style={styles.guaranteeText}>
+            Carbon-Neutral Dispatch • 30-Day Atelier Exchanges
+          </Text>
+        </View>
       </View>
-    </Animated.View>
-  );
+    );
+  };
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -191,12 +385,14 @@ export default function CartScreen() {
         >
           <X size={20} color={colors.shopPrimaryText} />
         </Pressable>
+
         <View style={styles.titleBox}>
-          <Text style={styles.headerTitle}>SHOPPING BAG</Text>
+          <Text style={styles.headerTitle}>YOUR BAG</Text>
           <Text style={styles.headerSubtitle}>
-            {cartCount} {cartCount === 1 ? 'ITEM' : 'ITEMS'}
+            {cartCount} {cartCount === 1 ? 'PIECE' : 'PIECES'}
           </Text>
         </View>
+
         <View style={{ width: 40 }} />
       </View>
 
@@ -206,60 +402,20 @@ export default function CartScreen() {
         <View style={styles.contentWrap}>
           <FlatList
             data={cart}
-            keyExtractor={(item) => `${item.product.id}-${item.size}-${item.color}`}
+            keyExtractor={(item) =>
+              (item.id || item._id || `${item.product.id}-${item.size}-${item.color}`) as string
+            }
             renderItem={renderCartItem}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
-            ListFooterComponent={
-              <View style={styles.summaryCard}>
-                {/* Wardrobe Auto-Sync Note */}
-                <View style={styles.autoSyncNotice}>
-                  <Sparkles size={14} color={colors.accentDark} style={{ marginRight: 6 }} />
-                  <Text style={styles.autoSyncText}>
-                    Automated Digital Closet Integration Upon Dispatch
-                  </Text>
-                </View>
-
-                {/* Subtotal */}
-                <View style={styles.summaryRow}>
-                  <Text style={styles.summaryLabel}>SUBTOTAL</Text>
-                  <Text style={styles.summaryValue}>
-                    ₹ {cartSubtotal.toLocaleString('en-IN')}
-                  </Text>
-                </View>
-
-                {/* Shipping */}
-                <View style={styles.summaryRow}>
-                  <Text style={styles.summaryLabel}>DELIVERY</Text>
-                  <Text style={styles.summaryValue}>
-                    {shippingCost === 0
-                      ? 'COMPLIMENTARY'
-                      : `₹ ${shippingCost.toLocaleString('en-IN')}`}
-                  </Text>
-                </View>
-
-                <View style={styles.summaryDivider} />
-
-                {/* Total */}
-                <View style={styles.summaryRowTotal}>
-                  <Text style={styles.totalLabel}>ESTIMATED TOTAL</Text>
-                  <Text style={styles.totalValue}>
-                    ₹ {orderTotal.toLocaleString('en-IN')}
-                  </Text>
-                </View>
-
-                <Text style={styles.taxNotice}>
-                  All duties and local taxes included.
-                </Text>
-
-                {/* Guarantee Pillar */}
-                <View style={styles.guaranteeRow}>
-                  <ShieldCheck size={14} color={colors.shopSecondaryText} style={{ marginRight: 6 }} />
-                  <Text style={styles.guaranteeText}>
-                    Carbon-Neutral Shipping • 30-Day Atelier Exchanges
-                  </Text>
-                </View>
-              </View>
+            ListFooterComponent={renderFooter}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                tintColor={colors.shopPrimaryText}
+                colors={[colors.shopPrimaryText]}
+              />
             }
           />
 
@@ -277,7 +433,7 @@ export default function CartScreen() {
               accessibilityLabel="Proceed to checkout"
             >
               <Text style={styles.checkoutBtnText}>
-                CHECKOUT • ₹ {orderTotal.toLocaleString('en-IN')}
+                CHECKOUT • ₹ {cartTotal.toLocaleString('en-IN')}
               </Text>
               <ArrowRight size={16} color={colors.white} style={{ marginLeft: 8 }} />
             </Pressable>
@@ -314,7 +470,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontFamily: fonts.serif.bold,
-    fontSize: 16,
+    fontSize: 18,
     color: colors.shopPrimaryText,
     letterSpacing: letterSpacing.wide,
   },
@@ -331,7 +487,7 @@ const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
-    paddingBottom: 100,
+    paddingBottom: 110,
   },
   cartItemRow: {
     flexDirection: 'row',
@@ -340,9 +496,12 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.shopBorder,
     gap: spacing.md,
   },
+  cartItemRowOutOfStock: {
+    opacity: 0.65,
+  },
   itemImageWrap: {
-    width: 84,
-    height: 112,
+    width: 88,
+    height: 118,
     backgroundColor: colors.shopSecondaryBackground,
   },
   itemImage: {
@@ -360,7 +519,7 @@ const styles = StyleSheet.create({
   },
   itemName: {
     fontFamily: fonts.sans.medium,
-    fontSize: 12,
+    fontSize: fontSizes.bodySmall,
     color: colors.shopPrimaryText,
     flex: 1,
     paddingRight: 6,
@@ -370,91 +529,125 @@ const styles = StyleSheet.create({
   },
   itemSub: {
     fontFamily: fonts.sans.regular,
-    fontSize: 9,
+    fontSize: 8,
     color: colors.shopSecondaryText,
-    letterSpacing: letterSpacing.wide,
+    letterSpacing: letterSpacing.wider,
+    marginTop: 2,
   },
   specsRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 6,
     marginVertical: 4,
   },
   specPill: {
-    fontFamily: fonts.sans.medium,
-    fontSize: 9,
-    color: colors.shopSecondaryText,
-    backgroundColor: colors.shopSecondaryBackground,
+    borderWidth: 1,
+    borderColor: colors.shopBorder,
     paddingHorizontal: 6,
     paddingVertical: 2,
   },
-  bottomPriceRow: {
+  specPillText: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 8,
+    color: colors.shopSecondaryText,
+    letterSpacing: letterSpacing.wider,
+  },
+  warningPill: {
     flexDirection: 'row',
     alignItems: 'center',
+    marginVertical: 2,
+  },
+  warningPillText: {
+    fontFamily: fonts.sans.medium,
+    fontSize: 9,
+    color: '#D9383A',
+  },
+  bottomPriceRow: {
+    flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 6,
+    alignItems: 'flex-end',
+    marginTop: 4,
   },
   priceText: {
     fontFamily: fonts.sans.bold,
-    fontSize: 12,
+    fontSize: fontSizes.bodySmall,
     color: colors.shopPrimaryText,
+  },
+  unitPriceText: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 8,
+    color: colors.shopSecondaryText,
+    marginTop: 1,
   },
   stepperContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
     borderColor: colors.shopBorder,
-    backgroundColor: colors.shopSecondaryBackground,
   },
   stepperBtn: {
-    width: 26,
-    height: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 6,
   },
   stepperValue: {
     fontFamily: fonts.sans.bold,
-    fontSize: 11,
+    fontSize: 10,
     color: colors.shopPrimaryText,
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
   },
-
-  /* Summary Card */
+  secondaryActionsRow: {
+    flexDirection: 'row',
+    marginTop: 6,
+  },
+  saveForLaterBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 2,
+  },
+  saveForLaterText: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 9,
+    color: colors.shopSecondaryText,
+    letterSpacing: letterSpacing.wide,
+  },
   summaryCard: {
     marginTop: spacing.xl,
     paddingTop: spacing.lg,
     borderTopWidth: 1,
-    borderTopColor: colors.shopPrimaryText,
+    borderTopColor: colors.shopBorder,
   },
-  autoSyncNotice: {
+  deliveryProgressBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.shopSecondaryBackground,
-    padding: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.shopBorder,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
     marginBottom: spacing.md,
   },
-  autoSyncText: {
-    fontFamily: fonts.sans.bold,
+  deliveryProgressText: {
+    fontFamily: fonts.sans.medium,
     fontSize: 9,
-    color: colors.accentDark,
+    color: colors.shopPrimaryText,
     letterSpacing: letterSpacing.wide,
   },
   summaryRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginVertical: 4,
+    paddingVertical: 4,
   },
   summaryLabel: {
     fontFamily: fonts.sans.regular,
-    fontSize: 11,
+    fontSize: 10,
     color: colors.shopSecondaryText,
-    letterSpacing: letterSpacing.wide,
+    letterSpacing: letterSpacing.wider,
   },
   summaryValue: {
     fontFamily: fonts.sans.medium,
-    fontSize: 11,
+    fontSize: fontSizes.bodySmall,
     color: colors.shopPrimaryText,
+  },
+  summaryValueFree: {
+    color: '#2E7D32',
+    fontFamily: fonts.sans.bold,
   },
   summaryDivider: {
     height: 1,
@@ -465,51 +658,54 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'baseline',
+    marginBottom: spacing.xs,
   },
   totalLabel: {
-    fontFamily: fonts.serif.bold,
-    fontSize: 16,
+    fontFamily: fonts.sans.bold,
+    fontSize: 11,
     color: colors.shopPrimaryText,
-    letterSpacing: letterSpacing.wide,
+    letterSpacing: letterSpacing.wider,
   },
   totalValue: {
-    fontFamily: fonts.sans.bold,
-    fontSize: 16,
+    fontFamily: fonts.serif.bold,
+    fontSize: 20,
     color: colors.shopPrimaryText,
   },
   taxNotice: {
     fontFamily: fonts.sans.regular,
-    fontSize: 9,
+    fontSize: 8,
     color: colors.shopSecondaryText,
-    marginTop: 4,
-    marginBottom: spacing.lg,
+    marginTop: 2,
+    marginBottom: spacing.md,
   },
   guaranteeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: spacing.sm,
+    paddingTop: spacing.xs,
   },
   guaranteeText: {
     fontFamily: fonts.sans.regular,
-    fontSize: 10,
+    fontSize: 8,
     color: colors.shopSecondaryText,
+    letterSpacing: letterSpacing.wide,
   },
-
-  /* Sticky Checkout Bar */
   checkoutBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
     backgroundColor: colors.shopBackground,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
     borderTopWidth: 1,
     borderTopColor: colors.shopBorder,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
   },
   checkoutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.shopPrimaryText,
-    height: 50,
+    paddingVertical: 14,
   },
   checkoutBtnText: {
     fontFamily: fonts.sans.bold,
@@ -517,18 +713,16 @@ const styles = StyleSheet.create({
     color: colors.white,
     letterSpacing: letterSpacing.wider,
   },
-
-  /* Empty State */
   emptyContainer: {
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingVertical: 100,
     paddingHorizontal: spacing.xl,
   },
   emptyIconCircle: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     backgroundColor: colors.shopSecondaryBackground,
     alignItems: 'center',
     justifyContent: 'center',
@@ -550,14 +744,14 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginBottom: spacing.xl,
   },
-  startShoppingBtn: {
+  continueShoppingBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.shopPrimaryText,
-    paddingVertical: 14,
-    paddingHorizontal: 24,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.xl,
   },
-  startShoppingBtnText: {
+  continueShoppingBtnText: {
     fontFamily: fonts.sans.bold,
     fontSize: 10,
     color: colors.white,

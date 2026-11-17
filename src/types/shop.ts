@@ -95,6 +95,7 @@ export interface Product {
   isNewArrival?: boolean;
   isBestSeller?: boolean;
   isFeatured?: boolean;
+  isActive?: boolean;
   matchedWardrobePieces?: string[];
   createdAt?: string;
   updatedAt?: string;
@@ -177,14 +178,62 @@ export interface CategoriesResponse {
 }
 
 export interface CartItem {
+  _id?: string;
+  id?: string;
   product: Product;
   size: string;
   color: string;
   quantity: number;
-  sku?: string;
+  sku: string;
+  variantId?: string | null;
+  price?: number;
+  priceInPaise?: number;
+  subtotal?: number;
+  subtotalInPaise?: number;
+  availableStock?: number;
+  isOutOfStock?: boolean;
+  exceedsStock?: boolean;
+  addedAt?: string;
+}
+
+export interface CartSummary {
+  subtotal: number;
+  subtotalInPaise: number;
+  deliveryFee: number;
+  deliveryFeeInPaise: number;
+  isDeliveryFree: boolean;
+  freeDeliveryThreshold: number;
+  freeDeliveryThresholdInPaise: number;
+  discount: number;
+  discountInPaise: number;
+  total: number;
+  totalInPaise: number;
+  itemCount: number;
+  warnings: string[];
+}
+
+export interface CartResponse {
+  success: boolean;
+  message?: string;
+  cart: {
+    _id?: string;
+    items: CartItem[];
+    summary: CartSummary;
+    updatedAt?: string;
+  };
 }
 
 export interface WishlistItem {
+  _id?: string;
   product: Product;
-  addedAt: string;
+  isAvailable?: boolean;
+  addedAt?: string;
+}
+
+export interface WishlistResponse {
+  success: boolean;
+  count: number;
+  isAdded?: boolean;
+  message?: string;
+  items: WishlistItem[];
 }

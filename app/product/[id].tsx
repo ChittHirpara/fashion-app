@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
+  Alert,
   Dimensions,
   Image,
   Platform,
@@ -220,9 +221,20 @@ export default function ProductDetailScreen() {
     : 10;
   const isSelectedVariantOutOfStock = selectedVariantStock === 0;
 
-  const handleAddToCart = () => {
+  const handleAddToCart = async () => {
     if (isSelectedVariantOutOfStock) return;
-    addToCart(product, selectedSize, selectedColor, 1);
+    const res = await addToCart(
+      product,
+      selectedSize,
+      selectedColor,
+      1,
+      selectedVariant?.sku,
+      selectedVariant?.id
+    );
+    if (res && !res.success && res.message) {
+      Alert.alert('Notice', res.message);
+      return;
+    }
     setAddedSuccess(true);
     setTimeout(() => {
       setAddedSuccess(false);

@@ -1,16 +1,17 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Dimensions,
   FlatList,
   Image,
   Pressable,
+  RefreshControl,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowRight, Heart, ShoppingBag, Trash2 } from 'lucide-react-native';
+import { ArrowRight, Check, Heart, ShoppingBag, Sparkles } from 'lucide-react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { ShopHeader } from '../../src/components/shop/ShopHeader';
@@ -25,26 +26,53 @@ import {
 } from '../../src/theme';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const GRID_PADDING = spacing.lg;
+const CARD_GAP = 12;
+const CARD_WIDTH = (SCREEN_WIDTH - GRID_PADDING * 2 - CARD_GAP) / 2;
 
 export default function WishlistScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { wishlist, toggleWishlist, addToCart } = useShop();
+  const {
+    wishlist,
+    toggleWishlist,
+    addToCart,
+    refreshShopState,
+    isLoading,
+  } = useShop();
 
-  const handleMoveToBag = (product: Product) => {
-    addToCart(product);
-    toggleWishlist(product);
+  const [refreshing, setRefreshing] = useState(false);
+  const [addedItemIds, setAddedItemIds] = useState<{ [id: string]: boolean }>({});
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refreshShopState();
+    setRefreshing(false);
+  };
+
+  const handleMoveToBag = async (product: Product) => {
+    const prodId = product.id || (product as any)._id;
+    // Find first in-stock size or default
+    const defaultSize = product.sizes && product.sizes[0] ? product.sizes[0] : 'M';
+    const defaultColor = product.colors && product.colors[0]?.name ? product.colors[0].name : 'Default';
+
+    const result = await addToCart(product, defaultSize, defaultColor, 1);
+    if (result.success) {
+      setAddedItemIds((prev) => ({ ...prev, [prodId]: true }));
+      setTimeout(() => {
+        setAddedItemIds((prev) => ({ ...prev, [prodId]: false }));
+      }, 2500);
+    }
   };
 
   const renderEmptyState = () => (
     <View style={styles.emptyContainer}>
       <View style={styles.emptyIconCircle}>
-        <Heart size={32} color={colors.accentDark} strokeWidth={1.5} />
+        <Heart size={30} color={colors.accentDark} strokeWidth={1.5} />
       </View>
-      <Text style={styles.emptyTitle}>YOUR WISHLIST IS EMPTY</Text>
+      <Text style={styles.emptyTitle}>SAVED FOR LATER</Text>
       <Text style={styles.emptySubtitle}>
-        Save your favourite editorial pieces, tailoring, and footwear as you browse our
-        collections.
+        Your wishlist is currently empty. Curate timeless tailored pieces, footwear, and accessories from our latest collections.
       </Text>
       <Pressable
         style={styles.exploreButton}
@@ -58,61 +86,116 @@ export default function WishlistScreen() {
     </View>
   );
 
-  const renderItem = ({ item, index }: { item: Product; index: number }) => (
-    <Animated.View
-      entering={FadeInDown.delay(index * 40).duration(280)}
-      style={styles.wishlistCard}
-    >
-      <Pressable
-        style={styles.imageBox}
-        onPress={() =>
-          router.push({ pathname: '/product/[id]', params: { id: item.id } })
-        }
-      >
-        <Image source={{ uri: item.imageUrl }} style={styles.image} resizeMode="cover" />
-      </Pressable>
+  const renderGridItem = ({ item, index }: { item: Product; index: number }) => {
+    const prodId = item.id || (item as any)._id;
+    const isAdded = !!addedItemIds[prodId];
+    const isOutOfStock = item.inStock === false || (typeof item.stock === 'number' && item.stock <= 0);
+    const isAvailable = item.isActive !== false && !isOutOfStock;
 
-      <View style={styles.infoCol}>
-        <View style={styles.topRow}>
-          <View style={{ flex: 1, paddingRight: 8 }}>
-            <Text style={styles.productName} numberOfLines={1}>
-              {item.name}
-            </Text>
-            <Text style={styles.collectionName}>{item.collection.toUpperCase()}</Text>
-          </View>
+    return (
+      <Animated.View
+        entering={FadeInDown.delay(index * 35).duration(260)}
+        style={[styles.gridCard, { width: CARD_WIDTH }]}
+      >
+        <Pressable
+          style={styles.imageContainer}
+          onPress={() =>
+            router.push({ pathname: '/product/[id]', params: { id: prodId } })
+          }
+          accessibilityRole="button"
+          accessibilityLabel={`View ${item.name}`}
+        >
+          <Image
+            source={{ uri: item.imageUrl || (item.images && item.images[0]) || '' }}
+            style={styles.productImage}
+            resizeMode="cover"
+          />
+
+          {/* Heart remove toggle button */}
           <Pressable
-            style={styles.removeBtn}
+            style={styles.heartButton}
             onPress={() => toggleWishlist(item)}
+            hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel="Remove item"
+            accessibilityLabel="Remove from wishlist"
           >
-            <Trash2 size={16} color={colors.shopSecondaryText} />
+            <Heart
+              size={16}
+              color={colors.error || '#D9383A'}
+              fill={colors.error || '#D9383A'}
+              strokeWidth={1.8}
+            />
+          </Pressable>
+
+          {/* Status Badge */}
+          {isOutOfStock ? (
+            <View style={styles.outOfStockBadge}>
+              <Text style={styles.outOfStockBadgeText}>SOLD OUT</Text>
+            </View>
+          ) : item.isNewArrival ? (
+            <View style={styles.newBadge}>
+              <Text style={styles.newBadgeText}>NEW</Text>
+            </View>
+          ) : null}
+        </Pressable>
+
+        {/* Card Info */}
+        <View style={styles.cardDetails}>
+          <Text style={styles.collectionText} numberOfLines={1}>
+            {((item.collection as string) || 'ATELIER').toUpperCase()}
+          </Text>
+
+          <Text style={styles.productName} numberOfLines={1}>
+            {item.name}
+          </Text>
+
+          <Text style={styles.priceText}>
+            ₹ {(item.price || 0).toLocaleString('en-IN')}
+          </Text>
+
+          {/* Move / Add to Bag Action */}
+          <Pressable
+            style={[
+              styles.actionButton,
+              isAdded && styles.actionButtonAdded,
+              !isAvailable && styles.actionButtonDisabled,
+            ]}
+            onPress={() => (isAvailable && !isAdded ? handleMoveToBag(item) : null)}
+            disabled={!isAvailable}
+            accessibilityRole="button"
+            accessibilityLabel={isAdded ? 'Added to bag' : 'Add to bag'}
+          >
+            {isAdded ? (
+              <>
+                <Check size={12} color={colors.white} style={{ marginRight: 4 }} />
+                <Text style={styles.actionButtonText}>ADDED</Text>
+              </>
+            ) : !isAvailable ? (
+              <Text style={[styles.actionButtonText, styles.actionButtonTextDisabled]}>
+                UNAVAILABLE
+              </Text>
+            ) : (
+              <>
+                <ShoppingBag size={12} color={colors.white} style={{ marginRight: 4 }} />
+                <Text style={styles.actionButtonText}>ADD TO BAG</Text>
+              </>
+            )}
           </Pressable>
         </View>
-
-        <Text style={styles.priceText}>₹ {item.price.toLocaleString('en-IN')}</Text>
-
-        <Pressable
-          style={styles.moveToBagBtn}
-          onPress={() => handleMoveToBag(item)}
-          accessibilityRole="button"
-          accessibilityLabel="Move to bag"
-        >
-          <ShoppingBag size={13} color={colors.white} style={{ marginRight: 6 }} />
-          <Text style={styles.moveToBagBtnText}>MOVE TO BAG</Text>
-        </Pressable>
-      </View>
-    </Animated.View>
-  );
+      </Animated.View>
+    );
+  };
 
   return (
     <View style={styles.container}>
-      <ShopHeader title="WISHLIST" />
+      <ShopHeader title="SAVED FOR LATER" />
 
       <FlatList
         data={wishlist}
-        keyExtractor={(item) => item.id}
-        renderItem={renderItem}
+        keyExtractor={(item) => item.id || (item as any)._id}
+        renderItem={renderGridItem}
+        numColumns={2}
+        columnWrapperStyle={styles.columnWrapper}
         contentContainerStyle={[
           styles.listContent,
           { paddingBottom: insets.bottom + spacing.xxxl },
@@ -120,13 +203,22 @@ export default function WishlistScreen() {
         ListHeaderComponent={
           wishlist.length > 0 ? (
             <View style={styles.listHeader}>
+              <Text style={styles.headerTitle}>YOUR SAVED EDIT</Text>
               <Text style={styles.countText}>
-                {wishlist.length} {wishlist.length === 1 ? 'SAVED ITEM' : 'SAVED ITEMS'}
+                {wishlist.length} {wishlist.length === 1 ? 'PIECE' : 'PIECES'}
               </Text>
             </View>
           ) : undefined
         }
         ListEmptyComponent={renderEmptyState}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.shopPrimaryText}
+            colors={[colors.shopPrimaryText]}
+          />
+        }
         showsVerticalScrollIndicator={false}
       />
     </View>
@@ -139,14 +231,28 @@ const styles = StyleSheet.create({
     backgroundColor: colors.shopBackground,
   },
   listContent: {
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: GRID_PADDING,
     flexGrow: 1,
+    paddingTop: spacing.md,
+  },
+  columnWrapper: {
+    justifyContent: 'space-between',
+    marginBottom: spacing.lg,
   },
   listHeader: {
-    paddingVertical: spacing.md,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    paddingBottom: spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: colors.shopBorder,
     marginBottom: spacing.md,
+  },
+  headerTitle: {
+    fontFamily: fonts.serif.bold,
+    fontSize: 16,
+    color: colors.shopPrimaryText,
+    letterSpacing: letterSpacing.wide,
   },
   countText: {
     fontFamily: fonts.sans.bold,
@@ -154,76 +260,122 @@ const styles = StyleSheet.create({
     color: colors.shopSecondaryText,
     letterSpacing: letterSpacing.wider,
   },
-  wishlistCard: {
-    flexDirection: 'row',
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.shopBorder,
-    gap: spacing.md,
+  gridCard: {
+    backgroundColor: colors.shopBackground,
   },
-  imageBox: {
-    width: 90,
-    height: 120,
+  imageContainer: {
+    width: '100%',
+    height: CARD_WIDTH * 1.35,
     backgroundColor: colors.shopSecondaryBackground,
+    position: 'relative',
+    overflow: 'hidden',
   },
-  image: {
+  productImage: {
     width: '100%',
     height: '100%',
   },
-  infoCol: {
-    flex: 1,
-    justifyContent: 'space-between',
+  heartButton: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
   },
-  topRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
+  newBadge: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    backgroundColor: colors.shopPrimaryText,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  newBadgeText: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 8,
+    color: colors.white,
+    letterSpacing: letterSpacing.wider,
+  },
+  outOfStockBadge: {
+    position: 'absolute',
+    bottom: 8,
+    left: 8,
+    right: 8,
+    backgroundColor: 'rgba(23, 23, 23, 0.85)',
+    paddingVertical: 3,
+    alignItems: 'center',
+  },
+  outOfStockBadgeText: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 8,
+    color: colors.white,
+    letterSpacing: letterSpacing.wider,
+  },
+  cardDetails: {
+    paddingTop: spacing.xs,
+  },
+  collectionText: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 8,
+    color: colors.shopSecondaryText,
+    letterSpacing: letterSpacing.wider,
+    marginBottom: 2,
   },
   productName: {
     fontFamily: fonts.sans.medium,
     fontSize: fontSizes.bodySmall,
     color: colors.shopPrimaryText,
-  },
-  collectionName: {
-    fontFamily: fonts.sans.regular,
-    fontSize: 9,
-    color: colors.shopSecondaryText,
-    letterSpacing: letterSpacing.wide,
-    marginTop: 2,
-  },
-  removeBtn: {
-    padding: 4,
+    marginBottom: 2,
   },
   priceText: {
     fontFamily: fonts.sans.bold,
     fontSize: fontSizes.bodySmall,
     color: colors.shopPrimaryText,
-    marginVertical: 4,
+    marginBottom: spacing.xs,
   },
-  moveToBagBtn: {
+  actionButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.shopPrimaryText,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
+    paddingVertical: 7,
+    paddingHorizontal: 8,
+    marginTop: 2,
   },
-  moveToBagBtnText: {
+  actionButtonAdded: {
+    backgroundColor: '#2E7D32',
+  },
+  actionButtonDisabled: {
+    backgroundColor: colors.shopBorder,
+  },
+  actionButtonText: {
     fontFamily: fonts.sans.bold,
     fontSize: 9,
     color: colors.white,
     letterSpacing: letterSpacing.wider,
   },
+  actionButtonTextDisabled: {
+    color: colors.shopSecondaryText,
+  },
   emptyContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 100,
+    paddingVertical: 90,
     paddingHorizontal: spacing.xl,
   },
   emptyIconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
     backgroundColor: colors.shopSecondaryBackground,
     alignItems: 'center',
     justifyContent: 'center',
@@ -249,8 +401,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.shopPrimaryText,
-    paddingVertical: 13,
-    paddingHorizontal: 22,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.xl,
   },
   exploreButtonText: {
     fontFamily: fonts.sans.bold,
