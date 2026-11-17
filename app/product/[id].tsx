@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Dimensions,
   Image,
@@ -12,6 +12,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  AlertTriangle,
   ArrowRight,
   Check,
   ChevronDown,
@@ -24,6 +25,8 @@ import {
   Truck,
 } from 'lucide-react-native';
 import { PRODUCTS_CATALOG } from '../../src/data/shopData';
+import { productService } from '../../src/services/productService';
+import { Product } from '../../src/types/shop';
 import { ProductCard } from '../../src/components/shop/ProductCard';
 import { ShopHeader } from '../../src/components/shop/ShopHeader';
 import { useShop } from '../../src/context/ShopContext';
@@ -37,9 +40,38 @@ export default function ProductDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { isInWishlist, toggleWishlist, addToCart } = useShop();
 
-  // Find product by id
-  const product = useMemo(() => {
-    return PRODUCTS_CATALOG.find((p) => p.id === id);
+  // Find product by id from initial cache, then fetch fresh from backend
+  const [product, setProduct] = useState<Product | null>(() => {
+    return PRODUCTS_CATALOG.find((p) => p.id === id || p.slug === id) || null;
+  });
+  const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    if (!id) return;
+    let isMounted = true;
+    async function loadFreshProduct() {
+      try {
+        setIsLoading(true);
+        const fresh = await productService.getProductById(id);
+        if (isMounted && fresh) {
+          setProduct(fresh);
+          if (fresh.sizes?.length && !selectedSize) {
+            setSelectedSize(fresh.sizes[0]);
+          }
+          if (fresh.colors?.length && !selectedColor) {
+            setSelectedColor(fresh.colors[0]?.name || '');
+          }
+        }
+      } catch (err) {
+        console.warn('Failed to load fresh product:', err);
+      } finally {
+        if (isMounted) setIsLoading(false);
+      }
+    }
+    loadFreshProduct();
+    return () => {
+      isMounted = false;
+    };
   }, [id]);
 
   // Gallery images
@@ -98,7 +130,11 @@ export default function ProductDetailScreen() {
 
   const isFavorited = isInWishlist(product.id);
 
+  const isOutOfStock = product?.stock === 0 || product?.inStock === false;
+  const comparePrice = product?.originalPrice || product?.compareAtPrice;
+
   const handleAddToCart = () => {
+    if (isOutOfStock) return;
     addToCart(product, selectedSize, selectedColor, 1);
     setAddedSuccess(true);
     setTimeout(() => {
@@ -213,20 +249,37 @@ export default function ProductDetailScreen() {
           {/* Price Row */}
           <View style={styles.priceRow}>
             <Text style={styles.priceCurrent}>{formatPrice(product.price)}</Text>
-            {product.originalPrice && product.originalPrice > product.price && (
+            {comparePrice && comparePrice > product.price ? (
               <>
                 <Text style={styles.priceOriginal}>
-                  {formatPrice(product.originalPrice)}
+                  {formatPrice(comparePrice)}
                 </Text>
                 <View style={styles.discountBadge}>
                   <Text style={styles.discountText}>
-                    SAVE {formatPrice(product.originalPrice - product.price)}
+                    SAVE {formatPrice(comparePrice - product.price)}
                   </Text>
                 </View>
               </>
-            )}
+            ) : null}
           </View>
           <Text style={styles.taxInclusive}>Inclusive of all duties and GST</Text>
+
+          {/* Real-time Inventory / Stock Notice */}
+          {product.stock === 0 ? (
+            <View style={styles.outOfStockAlert}>
+              <AlertTriangle size={14} color="#C0392B" />
+              <Text style={styles.outOfStockAlertText}>
+                TEMPORARILY OUT OF STOCK — Awaiting atelier replenishment
+              </Text>
+            </View>
+          ) : product.stock !== undefined && product.stock <= 5 ? (
+            <View style={styles.lowStockAlert}>
+              <Sparkles size={13} color={colors.accentDark} />
+              <Text style={styles.lowStockAlertText}>
+                LIMITED RUN — Only {product.stock} pieces remaining in atelier
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         {/* Divider */}
@@ -475,13 +528,17 @@ export default function ProductDetailScreen() {
         <Pressable
           style={[
             styles.bottomBuyButton,
+            isOutOfStock && styles.bottomBuyButtonDisabled,
             addedSuccess && styles.bottomBuyButtonSuccess,
           ]}
-          onPress={handleAddToCart}
+          onPress={isOutOfStock ? undefined : handleAddToCart}
+          disabled={isOutOfStock}
           accessibilityRole="button"
-          accessibilityLabel="Add to Bag"
+          accessibilityLabel={isOutOfStock ? 'Product out of stock' : 'Add to Bag'}
         >
-          {addedSuccess ? (
+          {isOutOfStock ? (
+            <Text style={styles.buttonText}>AWAITING REPLENISHMENT</Text>
+          ) : addedSuccess ? (
             <View style={styles.buttonSuccessRow}>
               <Check size={18} color={colors.white} strokeWidth={2.4} />
               <Text style={styles.buttonText}>ADDED TO BAG</Text>
@@ -678,6 +735,42 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: colors.shopSecondaryText,
     marginTop: 4,
+  },
+  outOfStockAlert: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#FDF2F2',
+    borderWidth: 1,
+    borderColor: '#F5C6CB',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 2,
+    marginTop: 8,
+  },
+  outOfStockAlertText: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 10,
+    color: '#C0392B',
+    letterSpacing: letterSpacing.wide,
+  },
+  lowStockAlert: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#FAF7F2',
+    borderWidth: 1,
+    borderColor: '#E8DFD3',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 2,
+    marginTop: 8,
+  },
+  lowStockAlertText: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 10,
+    color: colors.accentDark,
+    letterSpacing: letterSpacing.wide,
   },
   divider: {
     height: 1,
@@ -982,6 +1075,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.shopPrimaryText,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  bottomBuyButtonDisabled: {
+    backgroundColor: '#8E8E8E',
+    opacity: 0.7,
   },
   bottomBuyButtonSuccess: {
     backgroundColor: '#2E7D32',

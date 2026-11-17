@@ -100,9 +100,28 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           {product.name}
         </Text>
 
-        <Text style={styles.collectionName} numberOfLines={1}>
-          {product.collection}
-        </Text>
+        <View style={styles.collectionAndColorsRow}>
+          <Text style={styles.collectionName} numberOfLines={1}>
+            {product.collection}
+          </Text>
+          {product.colors && product.colors.length > 0 && (
+            <View style={styles.colorDotsRow}>
+              {product.colors.slice(0, 3).map((c, idx) => (
+                <View
+                  key={idx}
+                  style={[
+                    styles.colorDot,
+                    { backgroundColor: c.hex },
+                    c.name.toLowerCase() === 'white' && styles.colorDotWhite,
+                  ]}
+                />
+              ))}
+              {product.colors.length > 3 && (
+                <Text style={styles.moreColorsText}>+{product.colors.length - 3}</Text>
+              )}
+            </View>
+          )}
+        </View>
 
         <View style={styles.priceRow}>
           <Text style={styles.priceText}>
@@ -186,12 +205,39 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
     lineHeight: 16,
   },
+  collectionAndColorsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 2,
+  },
   collectionName: {
     fontFamily: fonts.sans.regular,
     fontSize: 10,
     color: colors.shopSecondaryText,
     letterSpacing: 0.3,
-    marginTop: 2,
+    flex: 1,
+  },
+  colorDotsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  colorDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    borderWidth: 0.5,
+    borderColor: 'rgba(0,0,0,0.15)',
+  },
+  colorDotWhite: {
+    borderColor: '#CCCCCC',
+  },
+  moreColorsText: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 8,
+    color: colors.shopSecondaryText,
+    marginLeft: 1,
   },
   priceRow: {
     flexDirection: 'row',

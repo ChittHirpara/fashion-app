@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Dimensions,
   FlatList,
@@ -9,15 +9,30 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Filter, Search, SlidersHorizontal, X } from 'lucide-react-native';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  AlertCircle,
+  Clock,
+  Filter,
+  RotateCcw,
+  Search,
+  Sparkles,
+  X,
+} from 'lucide-react-native';
 
 import { ShopHeader } from '../../src/components/shop/ShopHeader';
 import { ProductCard } from '../../src/components/shop/ProductCard';
-import { PRODUCTS_CATALOG } from '../../src/data/shopData';
-import { Product, ProductCategory } from '../../src/types/shop';
+import { FilterModal } from '../../src/components/shop/FilterModal';
+import { ProductSkeletonGrid } from '../../src/components/shop/ProductSkeleton';
+import { productService } from '../../src/services/productService';
+import {
+  CategoryItem,
+  Product,
+  ProductCategory,
+  ProductFilterParams,
+} from '../../src/types/shop';
 import {
   colors,
   fonts,
@@ -30,140 +45,370 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CARD_GAP = 12;
 const CARD_WIDTH = (SCREEN_WIDTH - spacing.lg * 2 - CARD_GAP) / 2;
 
-const CATEGORY_TABS: { key: ProductCategory; label: string }[] = [
+const RECENT_SEARCHES_KEY = '@rewear_recent_searches_v1';
+
+const DEFAULT_CATEGORY_TABS: { key: ProductCategory; label: string }[] = [
   { key: 'all', label: 'ALL' },
-  { key: 'women', label: 'WOMEN' },
-  { key: 'men', label: 'MEN' },
+  { key: 'new-arrivals', label: 'NEW ARRIVALS' },
+  { key: 'clothing', label: 'CLOTHING' },
   { key: 'shoes', label: 'SHOES' },
   { key: 'accessories', label: 'ACCESSORIES' },
-  { key: 'new-arrivals', label: 'NEW' },
 ];
 
-type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'newest';
-
 export default function ShopScreen() {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{
     category?: string;
-    collection?: string;
+    subcategory?: string;
     search?: string;
+    gender?: string;
   }>();
 
+  // State
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [activeCategory, setActiveCategory] = useState<ProductCategory>(
     (params.category as ProductCategory) || 'all'
   );
-  const [activeCollection, setActiveCollection] = useState<string | null>(
-    params.collection || null
+  const [activeSubcategory, setActiveSubcategory] = useState<string>(
+    params.subcategory || ''
   );
   const [searchQuery, setSearchQuery] = useState(params.search || '');
-  const [sortBy, setSortBy] = useState<SortOption>('featured');
-  const [refreshing, setRefreshing] = useState(false);
+  const [debouncedSearch, setDebouncedSearch] = useState(params.search || '');
+  const [isSearchActive, setIsSearchActive] = useState(Boolean(params.search));
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const [searchSuggestions] = useState<string[]>([
+    'Blazer',
+    'Cashmere',
+    'Trousers',
+    'Loafers',
+    'Silk Shirt',
+  ]);
 
-  const handleRefresh = () => {
-    setRefreshing(true);
-    setTimeout(() => {
-      setRefreshing(false);
-    }, 500);
+  // Filters & Sorting state
+  const [filters, setFilters] = useState<ProductFilterParams>({
+    sort: 'newest',
+    gender: (params.gender as any) || undefined,
+  });
+  const [filterModalVisible, setFilterModalVisible] = useState(false);
+
+  // Pagination & Loading
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const debounceTimeout = useRef<any>(null);
+
+  // Load recent searches from AsyncStorage
+  useEffect(() => {
+    async function loadRecentSearches() {
+      try {
+        const stored = await AsyncStorage.getItem(RECENT_SEARCHES_KEY);
+        if (stored) {
+          setRecentSearches(JSON.parse(stored));
+        }
+      } catch (e) {
+        console.warn('Error reading recent searches:', e);
+      }
+    }
+    loadRecentSearches();
+  }, []);
+
+  // Save recent search
+  const saveRecentSearch = async (term: string) => {
+    const trimmed = term.trim();
+    if (!trimmed) return;
+    try {
+      const updated = [
+        trimmed,
+        ...recentSearches.filter((s) => s.toLowerCase() !== trimmed.toLowerCase()),
+      ].slice(0, 5);
+      setRecentSearches(updated);
+      await AsyncStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(updated));
+    } catch (e) {
+      console.warn('Error saving recent search:', e);
+    }
   };
 
-  const filteredProducts = useMemo(() => {
-    let list = [...PRODUCTS_CATALOG];
-
-    // Filter by category
-    if (activeCategory === 'new-arrivals') {
-      list = list.filter((p) => p.isNewArrival);
-    } else if (activeCategory !== 'all') {
-      list = list.filter((p) => p.category === activeCategory);
+  const clearRecentSearches = async () => {
+    try {
+      setRecentSearches([]);
+      await AsyncStorage.removeItem(RECENT_SEARCHES_KEY);
+    } catch (e) {
+      console.warn('Error clearing recent searches:', e);
     }
+  };
 
-    // Filter by collection
-    if (activeCollection) {
-      list = list.filter((p) => p.collection === activeCollection);
+  // Fetch Categories with live counts from backend
+  useEffect(() => {
+    async function fetchCategoryTree() {
+      try {
+        const catTree = await productService.getCategories();
+        if (catTree && catTree.length > 0) {
+          setCategories(catTree);
+        }
+      } catch (e) {
+        console.warn('Error fetching category tree:', e);
+      }
     }
+    fetchCategoryTree();
+  }, []);
 
-    // Filter by search query
-    if (searchQuery.trim().length > 0) {
-      const q = searchQuery.toLowerCase().trim();
-      list = list.filter(
-        (p) =>
-          p.name.toLowerCase().includes(q) ||
-          p.description.toLowerCase().includes(q) ||
-          p.collection.toLowerCase().includes(q) ||
-          (p.composition && p.composition.toLowerCase().includes(q))
-      );
+  // Handle Debounced Search Input
+  const handleSearchChange = (text: string) => {
+    setSearchQuery(text);
+    if (debounceTimeout.current) {
+      clearTimeout(debounceTimeout.current);
     }
+    debounceTimeout.current = setTimeout(() => {
+      setDebouncedSearch(text.trim());
+      if (text.trim().length > 0) {
+        saveRecentSearch(text.trim());
+      }
+    }, 350);
+  };
 
-    // Sort
-    if (sortBy === 'price-asc') {
-      list.sort((a, b) => a.price - b.price);
-    } else if (sortBy === 'price-desc') {
-      list.sort((a, b) => b.price - a.price);
-    } else if (sortBy === 'newest') {
-      list.sort((a, b) => (b.isNewArrival ? 1 : 0) - (a.isNewArrival ? 1 : 0));
+  const clearSearch = () => {
+    setSearchQuery('');
+    setDebouncedSearch('');
+  };
+
+  // Fetch Products from Backend
+  const fetchProducts = useCallback(
+    async (targetPage = 1, append = false) => {
+      try {
+        if (targetPage === 1) {
+          setIsLoading(true);
+          setError(null);
+        } else {
+          setIsLoadingMore(true);
+        }
+
+        const queryParams: ProductFilterParams = {
+          category: activeCategory !== 'all' ? activeCategory : undefined,
+          subcategory: activeSubcategory ? activeSubcategory : undefined,
+          search: debouncedSearch || undefined,
+          gender: filters.gender,
+          minPrice: filters.minPrice,
+          maxPrice: filters.maxPrice,
+          size: filters.size,
+          color: filters.color,
+          inStock: filters.inStock,
+          sort: filters.sort || 'newest',
+          page: targetPage,
+          limit: 12,
+        };
+
+        const res = await productService.getProducts(queryParams);
+
+        if (append) {
+          setProducts((prev) => [...prev, ...res.products]);
+        } else {
+          setProducts(res.products);
+        }
+
+        setPage(res.page);
+        setTotalPages(res.totalPages);
+        setTotalCount(res.total);
+      } catch (err: any) {
+        console.warn('Error loading products:', err);
+        setError(err.message || 'Unable to retrieve atelier catalog.');
+      } finally {
+        setIsLoading(false);
+        setIsLoadingMore(false);
+        setIsRefreshing(false);
+      }
+    },
+    [activeCategory, activeSubcategory, debouncedSearch, filters]
+  );
+
+  // Trigger query on filter or tab change
+  useEffect(() => {
+    fetchProducts(1, false);
+  }, [fetchProducts]);
+
+  // Pull to refresh handler
+  const onRefresh = () => {
+    setIsRefreshing(true);
+    fetchProducts(1, false);
+  };
+
+  // Infinite scroll pagination handler
+  const handleLoadMore = () => {
+    if (!isLoading && !isLoadingMore && page < totalPages) {
+      fetchProducts(page + 1, true);
     }
+  };
 
-    return list;
-  }, [activeCategory, activeCollection, searchQuery, sortBy]);
+  // Active subcategories based on current category selection
+  const currentCategoryObj = categories.find((c) => c.slug === activeCategory);
+  const currentSubcategories = currentCategoryObj?.subcategories || [];
 
-  const renderHeader = () => (
-    <View style={styles.filterSection}>
-      {/* Search Input Bar */}
-      <View style={styles.searchBar}>
-        <Search size={16} color={colors.shopSecondaryText} style={{ marginRight: 8 }} />
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search collections, fabrics, cuts..."
-          placeholderTextColor={colors.shopSecondaryText}
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          returnKeyType="search"
-        />
-        {searchQuery.length > 0 && (
-          <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
-            <X size={16} color={colors.shopSecondaryText} />
-          </Pressable>
-        )}
+  // Active filter count (excluding defaults)
+  const activeFiltersCount = [
+    Boolean(filters.gender && filters.gender !== 'all'),
+    Boolean(filters.subcategory),
+    Boolean(filters.minPrice !== undefined || filters.maxPrice !== undefined),
+    Boolean(filters.size),
+    Boolean(filters.color),
+    Boolean(filters.inStock),
+    Boolean(filters.sort && filters.sort !== 'newest'),
+  ].filter(Boolean).length;
+
+  const handleApplyFilters = (newFilters: ProductFilterParams) => {
+    setFilters(newFilters);
+    if (newFilters.subcategory) {
+      setActiveSubcategory(newFilters.subcategory);
+    }
+  };
+
+  const handleResetAllFilters = () => {
+    setFilters({ sort: 'newest' });
+    setActiveCategory('all');
+    setActiveSubcategory('');
+    clearSearch();
+  };
+
+  return (
+    <View style={styles.container}>
+      <ShopHeader
+        title={
+          activeCategory === 'all'
+            ? 'CATALOG'
+            : activeCategory.toUpperCase().replace('-', ' ')
+        }
+        showSearch={false}
+      />
+
+      {/* Persistent Search Bar Strip */}
+      <View style={styles.searchBarContainer}>
+        <View style={styles.searchInputWrapper}>
+          <Search size={18} color={colors.shopSecondaryText} style={styles.searchIcon} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search silhouettes, materials, colors..."
+            placeholderTextColor={colors.shopSecondaryText}
+            value={searchQuery}
+            onChangeText={handleSearchChange}
+            onFocus={() => setIsSearchActive(true)}
+            returnKeyType="search"
+          />
+          {searchQuery.length > 0 && (
+            <Pressable
+              onPress={clearSearch}
+              style={styles.clearSearchButton}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+            >
+              <X size={16} color={colors.shopPrimaryText} />
+            </Pressable>
+          )}
+        </View>
+
+        {/* Filter Trigger Button with Active Counter Badge */}
+        <Pressable
+          style={[styles.filterButton, activeFiltersCount > 0 && styles.filterButtonActive]}
+          onPress={() => setFilterModalVisible(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Open catalog filters"
+        >
+          <Filter size={18} color={colors.shopPrimaryText} strokeWidth={1.8} />
+          {activeFiltersCount > 0 && (
+            <View style={styles.filterBadge}>
+              <Text style={styles.filterBadgeText}>{activeFiltersCount}</Text>
+            </View>
+          )}
+        </Pressable>
       </View>
 
-      {/* Active Collection Filter Pill */}
-      {activeCollection && (
-        <View style={styles.activeFilterRow}>
-          <Text style={styles.activeFilterLabel}>COLLECTION:</Text>
-          <View style={styles.activeFilterPill}>
-            <Text style={styles.activeFilterPillText}>{activeCollection}</Text>
-            <Pressable onPress={() => setActiveCollection(null)} hitSlop={8}>
-              <X size={12} color={colors.white} style={{ marginLeft: 4 }} />
-            </Pressable>
+      {/* Recent Searches & Suggestions (Shown when search focused or typed) */}
+      {isSearchActive && searchQuery.length > 0 && (
+        <View style={styles.searchDropdown}>
+          {recentSearches.length > 0 && (
+            <View style={styles.recentSection}>
+              <View style={styles.dropdownHeaderRow}>
+                <Text style={styles.dropdownSectionTitle}>RECENT SEARCHES</Text>
+                <Pressable onPress={clearRecentSearches}>
+                  <Text style={styles.clearRecentText}>Clear</Text>
+                </Pressable>
+              </View>
+              <View style={styles.recentChipsWrap}>
+                {recentSearches.map((term, idx) => (
+                  <Pressable
+                    key={idx}
+                    style={styles.recentChip}
+                    onPress={() => {
+                      setSearchQuery(term);
+                      setDebouncedSearch(term);
+                      setIsSearchActive(false);
+                    }}
+                  >
+                    <Clock size={11} color={colors.shopSecondaryText} />
+                    <Text style={styles.recentChipText}>{term}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          )}
+
+          <View style={styles.suggestionsSection}>
+            <Text style={styles.dropdownSectionTitle}>POPULAR SEARCHES</Text>
+            <View style={styles.recentChipsWrap}>
+              {searchSuggestions.map((term, idx) => (
+                <Pressable
+                  key={idx}
+                  style={styles.suggestionChip}
+                  onPress={() => {
+                    setSearchQuery(term);
+                    setDebouncedSearch(term);
+                    setIsSearchActive(false);
+                  }}
+                >
+                  <Sparkles size={11} color={colors.accentDark} />
+                  <Text style={styles.suggestionChipText}>{term}</Text>
+                </Pressable>
+              ))}
+            </View>
           </View>
         </View>
       )}
 
-      {/* Category Filter Tabs */}
-      <View style={styles.categoryTabsWrap}>
+      {/* Category Tabs Strip */}
+      <View style={styles.categoryTabsWrapper}>
         <FlatList
           horizontal
-          data={CATEGORY_TABS}
-          keyExtractor={(item) => item.key}
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.categoryTabsContent}
+          data={DEFAULT_CATEGORY_TABS}
+          keyExtractor={(item) => item.key}
+          contentContainerStyle={styles.categoryTabsList}
           renderItem={({ item }) => {
-            const isActive = activeCategory === item.key;
+            const isSelected = activeCategory === item.key;
+            // Lookup count if available
+            const categoryMeta = categories.find((c) => c.slug === item.key);
+            const count = categoryMeta?.count;
+
             return (
               <Pressable
-                style={[styles.categoryTab, isActive && styles.categoryTabActive]}
+                style={[
+                  styles.categoryTab,
+                  isSelected && styles.categoryTabSelected,
+                ]}
                 onPress={() => {
                   setActiveCategory(item.key);
-                  setActiveCollection(null);
+                  setActiveSubcategory('');
                 }}
               >
                 <Text
                   style={[
                     styles.categoryTabText,
-                    isActive && styles.categoryTabTextActive,
+                    isSelected && styles.categoryTabTextSelected,
                   ]}
                 >
-                  {item.label}
+                  {item.label} {count !== undefined && count > 0 ? `(${count})` : ''}
                 </Text>
               </Pressable>
             );
@@ -171,119 +416,124 @@ export default function ShopScreen() {
         />
       </View>
 
-      {/* Results Count & Quick Sort Indicator */}
-      <View style={styles.countAndSortBar}>
-        <Text style={styles.countText}>
-          {filteredProducts.length} {filteredProducts.length === 1 ? 'ITEM' : 'ITEMS'}
-        </Text>
+      {/* Subcategory Pills Strip (When selected category has subcategories) */}
+      {currentSubcategories.length > 0 && (
+        <View style={styles.subcategoriesWrapper}>
+          <FlatList
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            data={[{ id: 'all-sub', name: 'All', slug: '' }, ...currentSubcategories]}
+            keyExtractor={(item) => item.slug || 'all'}
+            contentContainerStyle={styles.subcategoriesList}
+            renderItem={({ item }) => {
+              const isSelected = activeSubcategory === item.slug;
+              return (
+                <Pressable
+                  style={[
+                    styles.subcatPill,
+                    isSelected && styles.subcatPillSelected,
+                  ]}
+                  onPress={() => setActiveSubcategory(item.slug)}
+                >
+                  <Text
+                    style={[
+                      styles.subcatPillText,
+                      isSelected && styles.subcatPillTextSelected,
+                    ]}
+                  >
+                    {item.name} {item.count ? `(${item.count})` : ''}
+                  </Text>
+                </Pressable>
+              );
+            }}
+          />
+        </View>
+      )}
 
-        <View style={styles.sortOptionsRow}>
+      {/* Main Product Catalog Grid */}
+      {isLoading ? (
+        <ProductSkeletonGrid count={6} />
+      ) : error ? (
+        <View style={styles.centerErrorContainer}>
+          <AlertCircle size={36} color={colors.accentDark} />
+          <Text style={styles.errorTitle}>Unable to Load Pieces</Text>
+          <Text style={styles.errorSubtitle}>{error}</Text>
           <Pressable
-            style={[styles.sortButton, sortBy === 'featured' && styles.sortButtonActive]}
-            onPress={() => setSortBy('featured')}
+            style={styles.retryButton}
+            onPress={() => fetchProducts(1, false)}
           >
-            <Text
-              style={[
-                styles.sortButtonText,
-                sortBy === 'featured' && styles.sortButtonTextActive,
-              ]}
-            >
-              FEATURED
-            </Text>
-          </Pressable>
-
-          <Pressable
-            style={[styles.sortButton, sortBy === 'newest' && styles.sortButtonActive]}
-            onPress={() => setSortBy('newest')}
-          >
-            <Text
-              style={[
-                styles.sortButtonText,
-                sortBy === 'newest' && styles.sortButtonTextActive,
-              ]}
-            >
-              NEW
-            </Text>
-          </Pressable>
-
-          <Pressable
-            style={[
-              styles.sortButton,
-              (sortBy === 'price-asc' || sortBy === 'price-desc') &&
-                styles.sortButtonActive,
-            ]}
-            onPress={() =>
-              setSortBy(sortBy === 'price-asc' ? 'price-desc' : 'price-asc')
-            }
-          >
-            <Text
-              style={[
-                styles.sortButtonText,
-                (sortBy === 'price-asc' || sortBy === 'price-desc') &&
-                  styles.sortButtonTextActive,
-              ]}
-            >
-              PRICE {sortBy === 'price-asc' ? '↑' : sortBy === 'price-desc' ? '↓' : ''}
-            </Text>
+            <RotateCcw size={14} color={colors.white} />
+            <Text style={styles.retryButtonText}>RETRY</Text>
           </Pressable>
         </View>
-      </View>
-    </View>
-  );
-
-  const renderEmpty = () => (
-    <View style={styles.emptyContainer}>
-      <Text style={styles.emptyTitle}>NO PIECES FOUND</Text>
-      <Text style={styles.emptySubtitle}>
-        We couldn’t find any garments matching your current filters or search term.
-      </Text>
-      <Pressable
-        style={styles.clearFilterButton}
-        onPress={() => {
-          setActiveCategory('all');
-          setActiveCollection(null);
-          setSearchQuery('');
-        }}
-      >
-        <Text style={styles.clearFilterButtonText}>VIEW ENTIRE CATALOG</Text>
-      </Pressable>
-    </View>
-  );
-
-  return (
-    <View style={styles.container}>
-      <ShopHeader title="COLLECTIONS" />
-
-      <FlatList
-        data={filteredProducts}
-        keyExtractor={(item) => item.id}
-        numColumns={2}
-        contentContainerStyle={[
-          styles.listContent,
-          { paddingBottom: insets.bottom + spacing.xxxl },
-        ]}
-        columnWrapperStyle={
-          filteredProducts.length > 0 ? styles.columnWrapper : undefined
-        }
-        ListHeaderComponent={renderHeader}
-        ListEmptyComponent={renderEmpty}
-        renderItem={({ item, index }) => (
-          <Animated.View
-            entering={FadeInDown.delay(index * 30).duration(250)}
-            style={{ width: CARD_WIDTH }}
-          >
+      ) : (
+        <FlatList
+          data={products}
+          keyExtractor={(item) => item.id || item._id || item.slug || Math.random().toString()}
+          numColumns={2}
+          columnWrapperStyle={styles.columnWrapper}
+          contentContainerStyle={[
+            styles.listContainer,
+            { paddingBottom: insets.bottom + 80 },
+          ]}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={onRefresh}
+              tintColor={colors.shopPrimaryText}
+            />
+          }
+          onEndReached={handleLoadMore}
+          onEndReachedThreshold={0.4}
+          ListHeaderComponent={
+            <View style={styles.resultsHeaderRow}>
+              <Text style={styles.resultsCountText}>
+                {totalCount} {totalCount === 1 ? 'PIECE' : 'PIECES'} DISCOVERED
+              </Text>
+              {(debouncedSearch || activeFiltersCount > 0 || activeSubcategory) && (
+                <Pressable onPress={handleResetAllFilters}>
+                  <Text style={styles.clearAllLink}>CLEAR ALL</Text>
+                </Pressable>
+              )}
+            </View>
+          }
+          renderItem={({ item }) => (
             <ProductCard product={item} width={CARD_WIDTH} />
-          </Animated.View>
-        )}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            tintColor={colors.shopAccent}
-            colors={[colors.shopAccent]}
-          />
-        }
-        showsVerticalScrollIndicator={false}
+          )}
+          ListFooterComponent={
+            isLoadingMore ? (
+              <View style={styles.loadMoreContainer}>
+                <Text style={styles.loadMoreText}>LOADING ATELIER ARCHIVE...</Text>
+              </View>
+            ) : undefined
+          }
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <Text style={styles.emptyTitle}>No Silhouettes Found</Text>
+              <Text style={styles.emptySubtitle}>
+                {debouncedSearch
+                  ? `No editorial pieces matched "${debouncedSearch}". Try broadening your search or adjusting filters.`
+                  : 'No pieces currently match your selected filters in this collection.'}
+              </Text>
+              <Pressable
+                style={styles.emptyResetButton}
+                onPress={handleResetAllFilters}
+              >
+                <Text style={styles.emptyResetText}>RESET ALL FILTERS</Text>
+              </Pressable>
+            </View>
+          }
+        />
+      )}
+
+      {/* Filter & Sorting Bottom Sheet Modal */}
+      <FilterModal
+        visible={filterModalVisible}
+        onClose={() => setFilterModalVisible(false)}
+        onApply={handleApplyFilters}
+        initialFilters={filters}
+        categories={categories}
       />
     </View>
   );
@@ -294,152 +544,297 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.shopBackground,
   },
-  listContent: {
+  searchBarContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: spacing.lg,
-    flexGrow: 1,
+    paddingVertical: spacing.xs,
+    backgroundColor: colors.shopBackground,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.shopBorder,
+    gap: 8,
   },
-  columnWrapper: {
-    justifyContent: 'space-between',
-  },
-  filterSection: {
-    paddingBottom: spacing.sm,
-  },
-  searchBar: {
+  searchInputWrapper: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.shopSecondaryBackground,
-    borderWidth: 1,
-    borderColor: colors.shopBorder,
-    paddingHorizontal: spacing.md,
     height: 42,
-    marginVertical: spacing.sm,
+    borderRadius: 2,
+    paddingHorizontal: 12,
+  },
+  searchIcon: {
+    marginRight: 8,
   },
   searchInput: {
     flex: 1,
     fontFamily: fonts.sans.regular,
-    fontSize: fontSizes.bodySmall,
+    fontSize: 13,
     color: colors.shopPrimaryText,
     paddingVertical: 0,
   },
-  activeFilterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: spacing.xs,
-    gap: 8,
+  clearSearchButton: {
+    padding: 4,
   },
-  activeFilterLabel: {
-    fontFamily: fonts.sans.bold,
-    fontSize: 9,
-    color: colors.shopSecondaryText,
-    letterSpacing: letterSpacing.wide,
-  },
-  activeFilterPill: {
-    flexDirection: 'row',
+  filterButton: {
+    width: 42,
+    height: 42,
     alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.shopBorder,
+    backgroundColor: colors.white,
+    position: 'relative',
+  },
+  filterButtonActive: {
+    borderColor: colors.shopPrimaryText,
+    backgroundColor: '#F7F7F7',
+  },
+  filterBadge: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
     backgroundColor: colors.shopPrimaryText,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
   },
-  activeFilterPillText: {
+  filterBadgeText: {
     fontFamily: fonts.sans.bold,
     fontSize: 9,
     color: colors.white,
-    letterSpacing: letterSpacing.wide,
   },
-  categoryTabsWrap: {
-    marginHorizontal: -spacing.lg,
-    marginVertical: spacing.sm,
-  },
-  categoryTabsContent: {
+  searchDropdown: {
+    backgroundColor: colors.white,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.shopBorder,
     paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    gap: spacing.md,
+  },
+  recentSection: {
     gap: 6,
   },
-  categoryTab: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+  dropdownHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  dropdownSectionTitle: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 10,
+    color: colors.shopSecondaryText,
+    letterSpacing: letterSpacing.wider,
+  },
+  clearRecentText: {
+    fontFamily: fonts.sans.medium,
+    fontSize: 11,
+    color: colors.accentDark,
+  },
+  recentChipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  recentChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    backgroundColor: colors.shopSecondaryBackground,
+    borderRadius: 2,
+    borderWidth: 1,
+    borderColor: colors.shopBorder,
+  },
+  recentChipText: {
+    fontFamily: fonts.sans.medium,
+    fontSize: 11,
+    color: colors.shopPrimaryText,
+  },
+  suggestionsSection: {
+    gap: 6,
+  },
+  suggestionChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    backgroundColor: '#FAF7F2',
+    borderRadius: 2,
+    borderWidth: 1,
+    borderColor: '#E8DFD3',
+  },
+  suggestionChipText: {
+    fontFamily: fonts.sans.medium,
+    fontSize: 11,
+    color: colors.accentDark,
+  },
+  categoryTabsWrapper: {
+    backgroundColor: colors.shopBackground,
     borderBottomWidth: 1,
+    borderBottomColor: colors.shopBorder,
+  },
+  categoryTabsList: {
+    paddingHorizontal: spacing.lg,
+    gap: 20,
+    height: 44,
+    alignItems: 'center',
+  },
+  categoryTab: {
+    height: 44,
+    justifyContent: 'center',
+    borderBottomWidth: 2,
     borderBottomColor: 'transparent',
   },
-  categoryTabActive: {
+  categoryTabSelected: {
     borderBottomColor: colors.shopPrimaryText,
-    borderBottomWidth: 2,
   },
   categoryTabText: {
-    fontFamily: fonts.sans.medium,
+    fontFamily: fonts.sans.bold,
     fontSize: 11,
     color: colors.shopSecondaryText,
     letterSpacing: letterSpacing.wider,
   },
-  categoryTabTextActive: {
+  categoryTabTextSelected: {
     color: colors.shopPrimaryText,
-    fontFamily: fonts.sans.bold,
   },
-  countAndSortBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: spacing.sm,
-    borderTopWidth: 1,
+  subcategoriesWrapper: {
+    backgroundColor: '#FAFAFA',
     borderBottomWidth: 1,
-    borderColor: colors.shopBorder,
-    marginBottom: spacing.md,
+    borderBottomColor: colors.shopBorder,
+    paddingVertical: 8,
   },
-  countText: {
+  subcategoriesList: {
+    paddingHorizontal: spacing.lg,
+    gap: 8,
+    alignItems: 'center',
+  },
+  subcatPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 2,
+    borderWidth: 1,
+    borderColor: '#E5E5E5',
+    backgroundColor: colors.white,
+  },
+  subcatPillSelected: {
+    backgroundColor: colors.shopPrimaryText,
+    borderColor: colors.shopPrimaryText,
+  },
+  subcatPillText: {
+    fontFamily: fonts.sans.medium,
+    fontSize: 11,
+    color: colors.shopPrimaryText,
+  },
+  subcatPillTextSelected: {
+    color: colors.white,
     fontFamily: fonts.sans.bold,
-    fontSize: 9,
+  },
+  resultsHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.md,
+    marginBottom: spacing.xs,
+  },
+  resultsCountText: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 10,
     color: colors.shopSecondaryText,
     letterSpacing: letterSpacing.wider,
   },
-  sortOptionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  sortButton: {
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-  },
-  sortButtonActive: {
-    backgroundColor: colors.shopSecondaryBackground,
-  },
-  sortButtonText: {
+  clearAllLink: {
     fontFamily: fonts.sans.bold,
-    fontSize: 9,
-    color: colors.shopSecondaryText,
-    letterSpacing: letterSpacing.wide,
+    fontSize: 10,
+    color: colors.accentDark,
+    letterSpacing: letterSpacing.wider,
+    textDecorationLine: 'underline',
   },
-  sortButtonTextActive: {
-    color: colors.shopPrimaryText,
+  listContainer: {
+    paddingHorizontal: spacing.lg,
+  },
+  columnWrapper: {
+    justifyContent: 'space-between',
+  },
+  loadMoreContainer: {
+    paddingVertical: spacing.lg,
+    alignItems: 'center',
+  },
+  loadMoreText: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 10,
+    color: colors.shopSecondaryText,
+    letterSpacing: letterSpacing.wider,
   },
   emptyContainer: {
+    paddingVertical: 60,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 80,
     paddingHorizontal: spacing.xl,
   },
   emptyTitle: {
     fontFamily: fonts.serif.bold,
-    fontSize: 20,
+    fontSize: fontSizes.h2,
     color: colors.shopPrimaryText,
-    letterSpacing: letterSpacing.wide,
-    marginBottom: spacing.xs,
+    marginBottom: 6,
   },
   emptySubtitle: {
     fontFamily: fonts.sans.regular,
-    fontSize: fontSizes.bodySmall,
+    fontSize: fontSizes.body,
+    color: colors.shopSecondaryText,
+    textAlign: 'center',
+    lineHeight: 22,
+    marginBottom: spacing.lg,
+  },
+  emptyResetButton: {
+    paddingVertical: 12,
+    paddingHorizontal: spacing.xl,
+    backgroundColor: colors.shopPrimaryText,
+  },
+  emptyResetText: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 11,
+    color: colors.white,
+    letterSpacing: letterSpacing.wider,
+  },
+  centerErrorContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xl,
+    gap: 10,
+    marginTop: 60,
+  },
+  errorTitle: {
+    fontFamily: fonts.serif.bold,
+    fontSize: fontSizes.h2,
+    color: colors.shopPrimaryText,
+  },
+  errorSubtitle: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 13,
     color: colors.shopSecondaryText,
     textAlign: 'center',
     lineHeight: 20,
-    marginBottom: spacing.lg,
+    marginBottom: spacing.sm,
   },
-  clearFilterButton: {
-    backgroundColor: colors.shopPrimaryText,
-    paddingHorizontal: 20,
+  retryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     paddingVertical: 12,
+    paddingHorizontal: spacing.xl,
+    backgroundColor: colors.shopPrimaryText,
   },
-  clearFilterButtonText: {
+  retryButtonText: {
     fontFamily: fonts.sans.bold,
-    fontSize: 10,
+    fontSize: 11,
     color: colors.white,
     letterSpacing: letterSpacing.wider,
   },

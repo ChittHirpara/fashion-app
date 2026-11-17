@@ -30,6 +30,7 @@ import {
   HERO_CAMPAIGN,
   PRODUCTS_CATALOG,
 } from '../../src/data/shopData';
+import { productService } from '../../src/services/productService';
 import { Product, ProductCategory } from '../../src/types/shop';
 import {
   borderRadius,
@@ -50,13 +51,25 @@ export default function ShoppingHomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [products, setProducts] = useState<Product[]>(PRODUCTS_CATALOG);
 
+  const loadFeed = async () => {
+    try {
+      const res = await productService.getProducts({ limit: 20 });
+      if (res?.products && res.products.length > 0) {
+        setProducts(res.products);
+      }
+    } catch (e) {
+      console.warn('Feed refresh fallback:', e);
+    }
+  };
+
+  React.useEffect(() => {
+    loadFeed();
+  }, []);
+
   const handleRefresh = async () => {
     setRefreshing(true);
-    // Simulate refreshing product feed
-    setTimeout(() => {
-      setProducts([...PRODUCTS_CATALOG]);
-      setRefreshing(false);
-    }, 600);
+    await loadFeed();
+    setRefreshing(false);
   };
 
   const newArrivals = products.filter((p) => p.isNewArrival);
