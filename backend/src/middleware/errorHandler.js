@@ -39,6 +39,8 @@ const errorHandler = (err, req, res, next) => {
     });
   }
 
+
+
   // JWT error
   if (err.name === 'JsonWebTokenError' || err.name === 'TokenExpiredError') {
     return res.status(401).json({

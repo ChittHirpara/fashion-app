@@ -1,4 +1,8 @@
+const path = require('path');
 const dotenv = require('dotenv');
+
+// Load environment variables from backend directory or root
+dotenv.config({ path: path.join(__dirname, '.env') });
 dotenv.config();
 
 const mongoose = require('mongoose');

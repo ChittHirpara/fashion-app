@@ -8,7 +8,12 @@ import { Platform } from 'react-native';
 const getDevApiBaseUrl = (): string => {
   // If explicitly configured via EXPO_PUBLIC_API_URL environment variable (stripping any trailing slash)
   if (process.env.EXPO_PUBLIC_API_URL) {
-    return process.env.EXPO_PUBLIC_API_URL.replace(/\/+$/, '');
+    let url = process.env.EXPO_PUBLIC_API_URL.replace(/\/+$/, '');
+    // If running on web or non-android device and url contains Android emulator 10.0.2.2, resolve to localhost
+    if (Platform.OS !== 'android' && url.includes('10.0.2.2')) {
+      url = url.replace('10.0.2.2', 'localhost');
+    }
+    return url;
   }
 
   // Android Emulator uses 10.0.2.2 to reach the host machine's localhost
