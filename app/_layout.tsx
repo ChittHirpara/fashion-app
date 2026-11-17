@@ -24,6 +24,7 @@ import {
 
 import { colors } from '../src/theme';
 import { AuthProvider } from '../src/context/AuthContext';
+import { ShopProvider } from '../src/context/ShopContext';
 
 // Prevent native splash screen from auto-hiding before fonts are ready
 SplashScreen.preventAutoHideAsync().catch(() => {
@@ -59,40 +60,55 @@ export default function RootLayout() {
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
         <AuthProvider>
-          <StatusBar style="dark" />
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: colors.background },
-              animation: 'fade',
-            }}
-          >
-            <Stack.Screen name="index" />
-            <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
-            <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
-            <Stack.Screen name="(auth)" options={{ animation: 'slide_from_right' }} />
-            <Stack.Screen name="style-profile" options={{ animation: 'slide_from_right' }} />
-            <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
-            <Stack.Screen
-              name="add-clothing"
-              options={{
-                presentation: 'modal',
-                animation: 'slide_from_bottom',
+          <ShopProvider>
+            <StatusBar style="dark" />
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: colors.background },
+                animation: 'fade',
               }}
-            />
-            <Stack.Screen
-              name="clothing/[id]"
-              options={{
-                animation: 'slide_from_right',
-              }}
-            />
-            <Stack.Screen
-              name="outfit/[id]"
-              options={{
-                animation: 'slide_from_right',
-              }}
-            />
-          </Stack>
+            >
+              <Stack.Screen name="index" />
+              <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
+              <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
+              <Stack.Screen name="(auth)" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="style-profile" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+              <Stack.Screen
+                name="cart"
+                options={{
+                  presentation: 'modal',
+                  animation: 'slide_from_bottom',
+                }}
+              />
+              <Stack.Screen
+                name="product/[id]"
+                options={{
+                  animation: 'slide_from_right',
+                }}
+              />
+              <Stack.Screen
+                name="add-clothing"
+                options={{
+                  presentation: 'modal',
+                  animation: 'slide_from_bottom',
+                }}
+              />
+              <Stack.Screen
+                name="clothing/[id]"
+                options={{
+                  animation: 'slide_from_right',
+                }}
+              />
+              <Stack.Screen
+                name="outfit/[id]"
+                options={{
+                  animation: 'slide_from_right',
+                }}
+              />
+            </Stack>
+          </ShopProvider>
         </AuthProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

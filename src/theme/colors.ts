@@ -43,6 +43,15 @@ export const colors = {
   // Overlays
   overlay: 'rgba(41, 39, 34, 0.45)',
   overlayLight: 'rgba(247, 244, 238, 0.85)',
+
+  // Shopping Design System Palette (Zara-inspired Editorial Luxury)
+  shopBackground: '#FFFFFF',
+  shopSecondaryBackground: '#F7F4EE',
+  shopPrimaryText: '#171717',
+  shopSecondaryText: '#777777',
+  shopBorder: '#EAEAEA',
+  shopAccent: '#B49A7A',
+  shopCardBackground: '#FFFFFF',
 } as const;
 
 export type Colors = typeof colors;

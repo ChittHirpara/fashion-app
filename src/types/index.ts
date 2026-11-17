@@ -7,3 +7,4 @@ export * from './stylist';
 export * from './planner';
 export * from './weather';
 export * from './analytics';
+export * from './shop';
