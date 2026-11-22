@@ -27,6 +27,17 @@
       "expo-router",
       "expo-font",
       "expo-image"
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "9feb9853-d008-4b6d-80f2-7a675e1f3770"
+      }
+    },
+    "owner": "chitt"
   }
 }
