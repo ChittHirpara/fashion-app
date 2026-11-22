@@ -43,3 +43,7 @@ backend/uploads/*
 # Prebuild / Generated native folders
 /ios
 /android
+
+# Flutter Source Reference
+flutter-source-reference/
+
