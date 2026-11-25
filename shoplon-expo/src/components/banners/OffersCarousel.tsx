@@ -12,9 +12,9 @@ import {
   NativeScrollEvent,
 } from 'react-native';
 import Animated, {
+  useSharedValue,
   useAnimatedStyle,
   withTiming,
-  useDerivedValue,
 } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import {
@@ -28,13 +28,13 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const BANNER_HEIGHT = SCREEN_WIDTH / 1.87;
 
 function AnimatedIndicatorDot({ isActive }: { isActive: boolean }) {
-  const animatedWidth = useDerivedValue(() => {
-    return withTiming(isActive ? 18 : 6, { duration: 250 });
-  });
+  const animatedWidth = useSharedValue(isActive ? 18 : 6);
+  const animatedOpacity = useSharedValue(isActive ? 0.95 : 0.45);
 
-  const animatedOpacity = useDerivedValue(() => {
-    return withTiming(isActive ? 0.95 : 0.45, { duration: 250 });
-  });
+  useEffect(() => {
+    animatedWidth.value = withTiming(isActive ? 18 : 6, { duration: 250 });
+    animatedOpacity.value = withTiming(isActive ? 0.95 : 0.45, { duration: 250 });
+  }, [isActive]);
 
   const rStyle = useAnimatedStyle(() => ({
     width: animatedWidth.value,

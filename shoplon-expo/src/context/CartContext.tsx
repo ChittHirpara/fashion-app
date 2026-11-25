@@ -232,27 +232,21 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     })();
   }, []);
 
-  // Save cart to storage
-  const saveCart = async (newItems: CartItem[]) => {
-    setItems(newItems);
-    try {
-      await AsyncStorage.setItem(CART_STORAGE_KEY, JSON.stringify(newItems));
-    } catch (err) {
+  // Persist cart helper
+  const persistCart = (newItems: CartItem[]) => {
+    AsyncStorage.setItem(CART_STORAGE_KEY, JSON.stringify(newItems)).catch((err) => {
       console.warn('Error saving cart to storage:', err);
-    }
+    });
   };
 
-  // Save orders to storage
-  const saveOrders = async (newOrders: ShoplonOrder[]) => {
-    setOrders(newOrders);
-    try {
-      await AsyncStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(newOrders));
-    } catch (err) {
+  // Persist orders helper
+  const persistOrders = (newOrders: ShoplonOrder[]) => {
+    AsyncStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(newOrders)).catch((err) => {
       console.warn('Error saving orders to storage:', err);
-    }
+    });
   };
 
-  // Add Item with variant merging
+  // Add Item with variant merging (functional update preserves batched multi-item adds)
   const addItem = (
     product: Product,
     options?: {
@@ -266,49 +260,58 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const addQty = options?.quantity || 1;
     const variantId = `${product.id}-${selectedColor.name}-${selectedSize}`;
 
-    const existingIndex = items.findIndex((i) => i.id === variantId);
-    let updated: CartItem[];
+    setItems((prevItems) => {
+      const existingIndex = prevItems.findIndex((i) => i.id === variantId);
+      let updated: CartItem[];
 
-    if (existingIndex > -1) {
-      updated = items.map((item, index) =>
-        index === existingIndex ? { ...item, quantity: item.quantity + addQty } : item
-      );
-    } else {
-      const newItem: CartItem = {
-        id: variantId,
-        productId: product.id,
-        title: product.title,
-        brandName: product.brandName || "LILYS CLOTHES",
-        image: product.image,
-        price: product.price,
-        priceAfterDiscount: product.priceAfterDiscount,
-        color: selectedColor,
-        size: selectedSize,
-        quantity: addQty,
-      };
-      updated = [newItem, ...items];
-    }
+      if (existingIndex > -1) {
+        updated = prevItems.map((item, index) =>
+          index === existingIndex ? { ...item, quantity: item.quantity + addQty } : item
+        );
+      } else {
+        const newItem: CartItem = {
+          id: variantId,
+          productId: product.id,
+          title: product.title,
+          brandName: product.brandName || "LILYS CLOTHES",
+          image: product.image,
+          price: product.price,
+          priceAfterDiscount: product.priceAfterDiscount,
+          color: selectedColor,
+          size: selectedSize,
+          quantity: addQty,
+        };
+        updated = [newItem, ...prevItems];
+      }
 
-    saveCart(updated);
+      persistCart(updated);
+      return updated;
+    });
   };
 
   const removeItem = (cartItemId: string) => {
-    const updated = items.filter((item) => item.id !== cartItemId);
-    saveCart(updated);
+    setItems((prevItems) => {
+      const updated = prevItems.filter((item) => item.id !== cartItemId);
+      persistCart(updated);
+      return updated;
+    });
   };
 
   const updateQuantity = (cartItemId: string, delta: number) => {
-    const updated = items
-      .map((item) => {
-        if (item.id === cartItemId) {
-          const newQty = item.quantity + delta;
-          return newQty > 0 ? { ...item, quantity: newQty } : null;
-        }
-        return item;
-      })
-      .filter((item): item is CartItem => item !== null);
+    setItems((prevItems) => {
+      const updated = prevItems
+        .map((item) => {
+          if (item.id === cartItemId) {
+            const newQty = item.quantity + delta;
+            return newQty > 0 ? { ...item, quantity: newQty } : null;
+          }
+          return item;
+        })
+        .filter((item): item is CartItem => item !== null);
 
-    saveCart(updated);
+      persistCart(updated);
+      return updated;
+    });
   };
 
   const setQuantity = (cartItemId: string, quantity: number) => {
@@ -316,21 +319,25 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       removeItem(cartItemId);
       return;
     }
-    const updated = items.map((item) =>
-      item.id === cartItemId ? { ...item, quantity } : item
-    );
-    saveCart(updated);
+    setItems((prevItems) => {
+      const updated = prevItems.map((item) =>
+        item.id === cartItemId ? { ...item, quantity } : item
+      );
+      persistCart(updated);
+      return updated;
+    });
   };
 
   const clearCart = () => {
-    saveCart([]);
+    setItems([]);
+    persistCart([]);
     setAppliedCoupon(null);
     setDiscountRate(0);
   };
 
   const applyCoupon = (code: string): boolean => {
     const normalized = code.trim().toUpperCase();
-    if (normalized === 'SHOPLON20' || normalized === 'SAVE20') {
+    if (normalized === 'SHOPLON20' || normalized === 'SAVE20' || normalized === 'LUXE20') {
       setAppliedCoupon(normalized);
       setDiscountRate(0.2); // 20% discount
       return true;
@@ -399,18 +406,24 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       },
     };
 
-    const updatedOrders = [newOrder, ...orders];
-    await saveOrders(updatedOrders);
+    setOrders((prevOrders) => {
+      const updatedOrders = [newOrder, ...prevOrders];
+      persistOrders(updatedOrders);
+      return updatedOrders;
+    });
     clearCart();
 
     return newOrder;
   };
 
   const cancelOrder = (orderId: string) => {
-    const updated = orders.map((order) =>
-      order.orderId === orderId ? { ...order, status: 'canceled' as const } : order
-    );
-    saveOrders(updated);
+    setOrders((prevOrders) => {
+      const updated = prevOrders.map((order) =>
+        order.orderId === orderId ? { ...order, status: 'canceled' as const } : order
+      );
+      persistOrders(updated);
+      return updated;
+    });
   };
 
   return (

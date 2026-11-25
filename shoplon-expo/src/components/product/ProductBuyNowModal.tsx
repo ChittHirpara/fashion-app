@@ -1,7 +1,7 @@
 // Shoplon Expo - Replicated ProductBuyNowModal
 // Replicates Flutter lib/screens/product/views/product_buy_now_screen.dart
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Modal,
@@ -32,6 +32,7 @@ interface ProductBuyNowModalProps {
   visible: boolean;
   product: Product;
   onClose: () => void;
+  initialSize?: string | null;
 }
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -40,6 +41,7 @@ export const ProductBuyNowModal: React.FC<ProductBuyNowModalProps> = ({
   visible,
   product,
   onClose,
+  initialSize,
 }) => {
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
@@ -60,6 +62,16 @@ export const ProductBuyNowModal: React.FC<ProductBuyNowModalProps> = ({
     { name: 'Lavender', hex: '#C482DB' },
   ];
   const SIZE_OPTIONS = ['S', 'M', 'L', 'XL', 'XXL'];
+
+  useEffect(() => {
+    if (visible && initialSize) {
+      const normalized = initialSize === 'XS' ? 'S' : initialSize;
+      const idx = SIZE_OPTIONS.indexOf(normalized);
+      if (idx !== -1) {
+        setSelectedSizeIndex(idx);
+      }
+    }
+  }, [visible, initialSize]);
 
   const bookmarked = isBookmarked(product.id);
   const unitPrice = product.priceAfterDiscount ?? product.price;

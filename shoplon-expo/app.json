@@ -12,6 +12,7 @@
     },
     "android": {
       "package": "com.shoplon.fashion",
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",

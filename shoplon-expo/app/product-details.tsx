@@ -46,12 +46,11 @@ export default function ProductDetailsScreen() {
     (id ? findProductById(id) : null) || DEMO_POPULAR_PRODUCTS[0];
   const bookmarked = isBookmarked(product.id);
 
-  // Multi-image gallery replicating Flutter [productDemoImg1, productDemoImg2, productDemoImg3]
-  const galleryImages = [
-    product.image,
-    DEMO_PRODUCT_IMAGES.img2,
-    DEMO_PRODUCT_IMAGES.img3,
-  ];
+  // Multi-image gallery using product's own images when available
+  const galleryImages =
+    product.images && product.images.length > 0
+      ? product.images
+      : [product.image, DEMO_PRODUCT_IMAGES.img2, DEMO_PRODUCT_IMAGES.img3];
 
   const handleProductDetailsTile = () => {
     Alert.alert(
@@ -118,7 +117,8 @@ export default function ProductDetailsScreen() {
           brand={product.brandName}
           title={product.title}
           description={
-            "A cool gray cap in soft corduroy. Watch me.' By buying cotton products from Lindex, you’re supporting more responsibly grown cotton through the Better Cotton Initiative."
+            product.description ||
+            `Crafted with attention to detail by ${product.brandName}. Designed for an elevated contemporary silhouette with breathable luxury materials.`
           }
           rating={4.4}
           numOfReviews={126}
@@ -211,6 +211,7 @@ export default function ProductDetailsScreen() {
       <ProductBuyNowModal
         visible={isBuyNowVisible}
         product={product}
+        initialSize={recommendedSize}
         onClose={() => setIsBuyNowVisible(false)}
       />
 

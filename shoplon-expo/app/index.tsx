@@ -51,25 +51,30 @@ export default function AppLaunchScreen() {
 
   const handleAnimationComplete = () => {
     setIsSplashDone(true);
-    if (preview === 'true') {
+  };
+
+  useEffect(() => {
+    if (!isSplashDone || !auth.isReady || preview === 'true') {
       return;
     }
-    if (auth.isReady) {
-      if (!auth.isOnboarded) {
-        router.replace('/(auth)/onboarding');
-      } else if (!auth.isAuthenticated) {
-        router.replace('/(auth)/login');
-      } else {
-        router.replace('/(tabs)');
-      }
+
+    if (!auth.isOnboarded) {
+      router.replace('/(auth)/onboarding');
+    } else if (!auth.isAuthenticated) {
+      router.replace('/(auth)/login');
     } else {
       router.replace('/(tabs)');
     }
-  };
+  }, [isSplashDone, auth.isReady, auth.isOnboarded, auth.isAuthenticated, preview, router]);
 
   // Play luxury intro starting animation whenever app boots!
   if (!isSplashDone && preview !== 'force-preview') {
     return <AnimatedSplashScreen onAnimationComplete={handleAnimationComplete} />;
+  }
+
+  // Avoid flashing the design-system dev screen while Expo Router transitions
+  if (preview !== 'true' && preview !== 'force-preview') {
+    return <View style={[styles.root, { backgroundColor: colors.background }]} />;
   }
 
   const handleSmartLaunch = () => {

@@ -64,21 +64,26 @@ export const SearchForm: React.FC<SearchFormProps> = ({
         <SearchIcon color={isDark ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.35)'} size={20} />
       </View>
 
-      {/* Input Field */}
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        onSubmitEditing={onSubmitEditing}
-        placeholder="Find something..."
-        placeholderTextColor={isDark ? 'rgba(255,255,255,0.4)' : '#A2A2A5'}
-        autoFocus={autoFocus}
-        editable={editable}
-        returnKeyType="search"
-        style={[
-          styles.input,
-          { color: colors.text },
-        ]}
-      />
+      {/* Input Field (pointerEvents="none" when non-editable so Android passes taps to container) */}
+      <View
+        style={{ flex: 1, height: '100%' }}
+        pointerEvents={editable ? 'auto' : 'none'}
+      >
+        <TextInput
+          value={value}
+          onChangeText={onChangeText}
+          onSubmitEditing={onSubmitEditing}
+          placeholder="Find something..."
+          placeholderTextColor={isDark ? 'rgba(255,255,255,0.4)' : '#A2A2A5'}
+          autoFocus={autoFocus}
+          editable={editable}
+          returnKeyType="search"
+          style={[
+            styles.input,
+            { color: colors.text },
+          ]}
+        />
+      </View>
 
       {/* Suffix Divider + Filter Button */}
       <View style={styles.suffixWrapper}>

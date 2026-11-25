@@ -79,7 +79,9 @@ function HotspotPin({
     >
       <Animated.View style={[styles.pulseRing, ringStyle]} />
       <View style={[styles.corePin, isActive && styles.corePinActive]}>
-        <AppText style={styles.pinPlusText}>{isActive ? '×' : '+'}</AppText>
+        <AppText style={[styles.pinPlusText, isActive && { color: '#FFFFFF' }]}>
+          {isActive ? '×' : '+'}
+        </AppText>
       </View>
     </TouchableOpacity>
   );

@@ -1,7 +1,7 @@
 // Shoplon Expo - Tab 5: Profile Screen
 // Exact 1:1 migration from Flutter lib/screens/profile/views/profile_screen.dart
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   ScrollView,
@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   Alert,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../src/theme';
@@ -45,10 +46,24 @@ export default function ProfileScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
-  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState('English');
   const [membershipModalVisible, setMembershipModalVisible] = useState(false);
   const [membershipTier, setMembershipTier] = useState<MembershipTier>('Starter');
+
+  useEffect(() => {
+    AsyncStorage.getItem('@shoplon_membership_tier_v1')
+      .then((saved) => {
+        if (saved === 'Starter' || saved === 'Gold' || saved === 'Platinum') {
+          setMembershipTier(saved);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleUpgradeTier = (newTier: MembershipTier) => {
+    setMembershipTier(newTier);
+    AsyncStorage.setItem('@shoplon_membership_tier_v1', newTier).catch(() => {});
+  };
 
   const handleLogout = () => {
     Alert.alert(
@@ -211,11 +226,7 @@ export default function ProfileScreen() {
       <ProfileMenuItem
         text="Notification"
         icon={<NotificationIcon size={22} color={colors.icon} />}
-        trailingText={notificationsEnabled ? 'On' : 'Off'}
-        onPress={() => {
-          setNotificationsEnabled((prev) => !prev);
-          router.push('/notifications');
-        }}
+        onPress={() => router.push('/notifications')}
       />
       <ProfileMenuItem
         text="Preferences"
@@ -278,7 +289,7 @@ export default function ProfileScreen() {
         visible={membershipModalVisible}
         onClose={() => setMembershipModalVisible(false)}
         currentTier={membershipTier}
-        onUpgradeTier={(newTier) => setMembershipTier(newTier)}
+        onUpgradeTier={handleUpgradeTier}
       />
     </ScrollView>
   );

@@ -29,6 +29,7 @@ interface ProductCardProps {
   onPress?: () => void;
   showBookmark?: boolean;
   showQuickAdd?: boolean;
+  cardWidth?: number;
 }
 
 const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
@@ -38,6 +39,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   onPress,
   showBookmark = true,
   showQuickAdd = true,
+  cardWidth,
 }) => {
   const { colors, isDark } = useTheme();
   const router = useRouter();
@@ -111,6 +113,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         onPressOut={handlePressOut}
         style={[
           styles.cardContainer,
+          cardWidth
+            ? {
+                width: cardWidth,
+                height: Math.round(cardWidth * 1.48),
+              }
+            : null,
           cardAnimatedStyle,
           {
             borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : '#E8E8E9',
@@ -123,12 +131,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           },
         ]}
       >
-        {/* Product Image Box (AspectRatio 1.15) with Multi-Angle Swipe / Tap */}
-        <TouchableOpacity
-          activeOpacity={0.9}
-          onPress={handleCycleAngle}
-          style={styles.imageWrapper}
-        >
+        {/* Product Image Box (AspectRatio 1.15) - tapping opens details; angle pill cycles angles */}
+        <View style={styles.imageWrapper}>
           <ExpoImage
             source={{ uri: images[currentAngleIndex] }}
             style={styles.image}
@@ -162,9 +166,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             </TouchableOpacity>
           )}
 
-          {/* Multi-angle micro-pagination dots */}
+          {/* Dedicated Multi-Angle Photo Switcher Pill (tapping cycles lookbook angles) */}
           {images.length > 1 && (
-            <View style={styles.dotsRow}>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={handleCycleAngle}
+              style={styles.angleSwitcherPill}
+              accessibilityLabel="Switch photo angle"
+            >
               {images.map((_, i) => (
                 <View
                   key={i}
@@ -180,7 +189,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                   ]}
                 />
               ))}
-            </View>
+            </TouchableOpacity>
           )}
 
           {/* Zara-Style Express Quick-Add (+) Button */}
@@ -201,7 +210,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               <AppText style={styles.quickAddPlus}>+</AppText>
             </TouchableOpacity>
           )}
-        </TouchableOpacity>
+        </View>
 
         {/* Product Information */}
         <View style={styles.infoWrapper}>
@@ -307,13 +316,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     zIndex: 2,
   },
-  dotsRow: {
+  angleSwitcherPill: {
     position: 'absolute',
     bottom: 6,
     left: 6,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 5,
+    borderRadius: 10,
+    backgroundColor: 'rgba(0, 0, 0, 0.42)',
     zIndex: 2,
   },
   miniDot: {

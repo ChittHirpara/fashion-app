@@ -1,7 +1,7 @@
 // Shoplon Expo - VIP Membership & Plan Details Experience
 // Displays current Starter Plan perks, unlocked core features, and VIP upgrade tiers (Gold Atelier & Platinum Haute Couture)
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   ScrollView,
@@ -115,6 +115,12 @@ export const MembershipPlanModal: React.FC<MembershipPlanModalProps> = ({
 
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
   const [selectedTier, setSelectedTier] = useState<MembershipTier>(currentTier);
+
+  useEffect(() => {
+    if (visible) {
+      setSelectedTier(currentTier);
+    }
+  }, [visible, currentTier]);
 
   const handleSelectTier = (tier: MembershipTier) => {
     setSelectedTier(tier);

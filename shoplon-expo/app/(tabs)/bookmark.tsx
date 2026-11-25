@@ -63,7 +63,7 @@ export default function BookmarkScreen() {
         <View style={styles.grid}>
           {bookmarkedProducts.map((product) => (
             <View key={product.id} style={styles.gridItem}>
-              <ProductCard product={product} />
+              <ProductCard product={product} cardWidth={(SCREEN_WIDTH - 44) / 2} />
             </View>
           ))}
         </View>

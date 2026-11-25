@@ -1,7 +1,7 @@
 // Shoplon Expo - Luxury Animated Brand Launch & Splash Screen
 // High-fashion intro sequence with glowing atelier emblem, logo reveal, and smooth exit handoff
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   View,
   StyleSheet,
@@ -60,8 +60,24 @@ export const AnimatedSplashScreen: React.FC<AnimatedSplashScreenProps> = ({
   const screenScale = useSharedValue(1);
   const screenOpacity = useSharedValue(1);
 
+  const onCompleteRef = useRef(onAnimationComplete);
+  onCompleteRef.current = onAnimationComplete;
+  const didFinishRef = useRef(false);
+  const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const handleFinish = () => {
-    onAnimationComplete();
+    if (didFinishRef.current) return;
+    didFinishRef.current = true;
+    if (exitTimerRef.current) {
+      clearTimeout(exitTimerRef.current);
+      exitTimerRef.current = null;
+    }
+    if (fallbackTimerRef.current) {
+      clearTimeout(fallbackTimerRef.current);
+      fallbackTimerRef.current = null;
+    }
+    onCompleteRef.current();
   };
 
   useEffect(() => {
@@ -113,17 +129,21 @@ export const AnimatedSplashScreen: React.FC<AnimatedSplashScreenProps> = ({
     // 7. Bottom luxury badge
     bottomBadgeOpacity.value = withDelay(900, withTiming(1, { duration: 500 }));
 
-    // 8. Exit transition at 2.2s
-    const exitTimer = setTimeout(() => {
+    // 8. Exit transition at 2.2s (with fallback in case animations are disabled at OS level)
+    exitTimerRef.current = setTimeout(() => {
       screenScale.value = withTiming(1.06, { duration: 350 });
       screenOpacity.value = withTiming(0, { duration: 350 }, (finished) => {
         if (finished) {
           runOnJS(handleFinish)();
         }
       });
+      fallbackTimerRef.current = setTimeout(handleFinish, 450);
     }, 2200);
 
-    return () => clearTimeout(exitTimer);
+    return () => {
+      if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
+      if (fallbackTimerRef.current) clearTimeout(fallbackTimerRef.current);
+    };
   }, []);
 
   // Animated styles
@@ -167,9 +187,16 @@ export const AnimatedSplashScreen: React.FC<AnimatedSplashScreenProps> = ({
 
   // Immediate tap to skip
   const handleTapToSkip = () => {
+    if (exitTimerRef.current) {
+      clearTimeout(exitTimerRef.current);
+      exitTimerRef.current = null;
+    }
     screenOpacity.value = withTiming(0, { duration: 200 }, () => {
       runOnJS(handleFinish)();
     });
+    if (!fallbackTimerRef.current) {
+      fallbackTimerRef.current = setTimeout(handleFinish, 260);
+    }
   };
 
   const isDarkMode = isDark;

@@ -203,6 +203,7 @@ export default function KidsScreen() {
             >
               <ProductCard
                 product={product}
+                cardWidth={(SCREEN_WIDTH - 44) / 2}
                 onPress={() => handleProductPress(product)}
               />
             </Animated.View>

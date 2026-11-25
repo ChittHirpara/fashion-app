@@ -1,7 +1,8 @@
 // Shoplon Design System - Unified Theme Export & Theme Context
 
-import React, { createContext, useContext, useState, useMemo } from 'react';
+import React, { createContext, useContext, useState, useMemo, useEffect } from 'react';
 import { useColorScheme } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { lightColors, darkColors, ThemeColors, RAW_COLORS } from './colors';
 import { SPACING } from './spacing';
 import { RADII } from './radii';
@@ -32,9 +33,26 @@ interface ThemeContextType extends Theme {
 
 const ThemeContext = createContext<ThemeContextType | null>(null);
 
+const THEME_STORAGE_KEY = '@shoplon_theme_mode_v1';
+
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const systemScheme = useColorScheme();
-  const [themeMode, setThemeMode] = useState<'light' | 'dark' | 'system'>('light');
+  const [themeMode, setThemeModeState] = useState<'light' | 'dark' | 'system'>('light');
+
+  useEffect(() => {
+    AsyncStorage.getItem(THEME_STORAGE_KEY)
+      .then((saved) => {
+        if (saved === 'light' || saved === 'dark' || saved === 'system') {
+          setThemeModeState(saved);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const setThemeMode = (mode: 'light' | 'dark' | 'system') => {
+    setThemeModeState(mode);
+    AsyncStorage.setItem(THEME_STORAGE_KEY, mode).catch(() => {});
+  };
 
   const isDark = useMemo(() => {
     if (themeMode === 'system') return systemScheme === 'dark';
@@ -42,7 +60,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [themeMode, systemScheme]);
 
   const toggleTheme = () => {
-    setThemeMode((prev) => (prev === 'dark' ? 'light' : 'dark'));
+    setThemeMode(isDark ? 'light' : 'dark');
   };
 
   const theme: Theme = useMemo(

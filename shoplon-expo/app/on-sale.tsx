@@ -2,7 +2,7 @@
 // Target for promotional banners, category pills, and Discover subcategories
 // Enhanced with Luxury Editorial Imagery, Real-time Filters, Sorting, and Grid Toggle
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   ScrollView,
@@ -33,6 +33,7 @@ const FILTER_TABS = [
   { id: 'outerwear', label: 'Coats & Jackets' },
   { id: 'dresses', label: 'Dresses' },
   { id: 'knitwear', label: 'Knitwear' },
+  { id: 'jeans', label: 'Trousers & Denim' },
   { id: 'bags', label: 'Bags' },
   { id: 'footwear', label: 'Footwear' },
   { id: 'kids', label: 'Kids' },
@@ -58,6 +59,11 @@ export default function OnSaleScreen() {
   const [sortBy, setSortBy] = useState<SortOption>('featured');
   const [isSingleColumn, setIsSingleColumn] = useState<boolean>(false);
 
+  useEffect(() => {
+    const nextCat = params.category || (params.title?.toLowerCase().includes('new') ? 'new-in' : 'all');
+    setActiveCategory(nextCat);
+  }, [params.category, params.title]);
+
   // Dynamic Page Title
   const displayTitle = useMemo(() => {
     if (params.title) {
@@ -69,6 +75,7 @@ export default function OnSaleScreen() {
     if (activeCategory === 'new-in') return 'NEW IN ARRIVALS';
     if (activeCategory === 'outerwear') return 'COATS & JACKETS';
     if (activeCategory === 'dresses') return 'DESIGNER DRESSES';
+    if (activeCategory === 'jeans') return 'TROUSERS & DENIM';
     if (activeCategory === 'bags') return 'LUXURY HANDBAGS';
     if (activeCategory === 'kids') return 'KIDS ATELIER';
     return 'ON SALE & PRIVATE OFFERS';
@@ -106,6 +113,8 @@ export default function OnSaleScreen() {
       list = list.filter((p) => p.category === 'dresses');
     } else if (activeCategory === 'knitwear') {
       list = list.filter((p) => p.category === 'knitwear');
+    } else if (activeCategory === 'jeans') {
+      list = list.filter((p) => p.category === 'jeans');
     } else if (activeCategory === 'bags') {
       list = list.filter((p) => p.category === 'bags');
     } else if (activeCategory === 'footwear') {
@@ -388,6 +397,7 @@ export default function OnSaleScreen() {
               >
                 <ProductCard
                   product={product}
+                  cardWidth={isSingleColumn ? SCREEN_WIDTH - 32 : (SCREEN_WIDTH - 44) / 2}
                   onPress={() => handleProductPress(product)}
                 />
               </Animated.View>

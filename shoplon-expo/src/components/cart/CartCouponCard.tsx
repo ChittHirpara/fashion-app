@@ -40,7 +40,7 @@ export const CartCouponCard: React.FC<CartCouponCardProps> = ({
     } else {
       Alert.alert(
         'Invalid Coupon',
-        'Coupon code not recognized. Try SHOPLON20 for 20% off or WELCOME10 for 10% off.'
+        'Coupon code not recognized. Try LUXE20 or SHOPLON20 for 20% off, or WELCOME10 for 10% off.'
       );
     }
   };

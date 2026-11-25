@@ -44,12 +44,14 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
   const [selectedSize, setSelectedSize] = useState<string>('M');
   const [selectedColor, setSelectedColor] = useState(COLOR_OPTIONS[0]);
   const [isAdding, setIsAdding] = useState(false);
+  const [isAdded, setIsAdded] = useState(false);
 
   if (!product) return null;
 
   const effectivePrice = product.priceAfterDiscount ?? product.price;
 
   const handleAddToCart = () => {
+    if (isAdding || isAdded) return;
     setIsAdding(true);
 
     addItem(product, {
@@ -60,9 +62,13 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
 
     setTimeout(() => {
       setIsAdding(false);
+      setIsAdded(true);
       if (onAddedToBag) onAddedToBag();
-      onClose();
-    }, 250);
+      setTimeout(() => {
+        setIsAdded(false);
+        onClose();
+      }, 550);
+    }, 180);
   };
 
   return (
@@ -272,10 +278,18 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
           <TouchableOpacity
             activeOpacity={0.88}
             onPress={handleAddToCart}
-            style={[styles.addButton, { backgroundColor: colors.primary }]}
+            disabled={isAdding || isAdded}
+            style={[
+              styles.addButton,
+              { backgroundColor: isAdded ? '#00C569' : colors.primary },
+            ]}
           >
             <AppText style={styles.addButtonText}>
-              {isAdding ? 'ADDING TO BAG...' : `ADD TO BAG • $${effectivePrice}`}
+              {isAdded
+                ? `✓ ADDED SIZE ${selectedSize} TO BAG`
+                : isAdding
+                ? 'ADDING TO BAG...'
+                : `ADD TO BAG • $${effectivePrice}`}
             </AppText>
           </TouchableOpacity>
         </View>
