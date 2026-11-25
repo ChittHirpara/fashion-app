@@ -107,12 +107,14 @@ export const CapsuleStoryCard: React.FC<CapsuleStoryCardProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    width: 260,
-    height: 160,
-    borderRadius: 8,
+    width: 268,
+    height: 168,
+    borderRadius: 4,
     overflow: 'hidden',
     position: 'relative',
-    backgroundColor: '#1C1C25',
+    backgroundColor: '#111116',
+    borderWidth: 0.5,
+    borderColor: 'rgba(197, 168, 128, 0.3)',
     elevation: 3,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },

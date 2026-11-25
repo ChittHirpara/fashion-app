@@ -74,8 +74,9 @@ export const EditorialLookbookCard: React.FC<EditorialLookbookCardProps> = ({
           resizeMode="cover"
         />
 
-        {/* Gradient Contrast Overlay */}
+        {/* Gradient Contrast Overlay & Subtle Inner Editorial Frame */}
         <View style={styles.darkGradientOverlay} />
+        <View style={styles.innerEditorialFrame} pointerEvents="none" />
 
         {/* Editorial Top Badge */}
         <View style={styles.topBadgeRow}>
@@ -122,10 +123,10 @@ const styles = StyleSheet.create({
   container: {
     width: '100%',
     height: LOOKBOOK_HEIGHT,
-    borderRadius: 8,
+    borderRadius: 4,
     overflow: 'hidden',
     position: 'relative',
-    backgroundColor: '#1E1E26',
+    backgroundColor: '#111116',
     elevation: 4,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 4 },
@@ -147,20 +148,32 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(10, 10, 14, 0.42)',
+    backgroundColor: 'rgba(10, 10, 14, 0.44)',
+  },
+  innerEditorialFrame: {
+    position: 'absolute',
+    top: 10,
+    left: 10,
+    right: 10,
+    bottom: 10,
+    borderWidth: 0.5,
+    borderColor: 'rgba(255, 255, 255, 0.24)',
+    zIndex: 1,
   },
   topBadgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 16,
+    padding: 18,
     zIndex: 2,
   },
   badgePill: {
-    backgroundColor: '#7B61FF',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 3,
+    backgroundColor: 'rgba(17, 17, 22, 0.85)',
+    borderWidth: 0.5,
+    borderColor: '#C5A880',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 2,
   },
   badgeText: {
     color: '#FFFFFF',

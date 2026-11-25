@@ -164,7 +164,7 @@ export const ShopTheLookCard: React.FC = () => {
                 styles.switcherPill,
                 activeOutfitIndex === idx && [
                   styles.switcherPillActive,
-                  { backgroundColor: colors.primary },
+                  { backgroundColor: isDark ? '#C5A880' : '#111116' },
                 ],
               ]}
             >
@@ -172,7 +172,7 @@ export const ShopTheLookCard: React.FC = () => {
                 style={[
                   styles.switcherPillText,
                   activeOutfitIndex === idx
-                    ? { color: '#FFFFFF' }
+                    ? { color: isDark ? '#111116' : '#FFFFFF' }
                     : { color: isDark ? '#A0A0A5' : '#737378' },
                 ]}
               >
@@ -213,45 +213,52 @@ export const ShopTheLookCard: React.FC = () => {
             <TouchableOpacity
               activeOpacity={0.9}
               onPress={() => handleViewProduct(selectedHotspot.productId)}
-              style={[
-                styles.popoverCard,
-                {
-                  backgroundColor: isDark
-                    ? 'rgba(20, 20, 28, 0.95)'
-                    : 'rgba(255, 255, 255, 0.95)',
-                  borderColor: colors.primary,
-                },
-              ]}
-            >
-              <View style={styles.popoverInfo}>
-                <AppText
-                  style={[
-                    styles.popoverBrand,
-                    { color: isDark ? 'rgba(255, 255, 255, 0.6)' : '#737378' },
-                  ]}
-                >
-                  {selectedHotspot.brandName.toUpperCase()}
-                </AppText>
-                <AppText
-                  style={[styles.popoverTitle, { color: colors.text }]}
-                  numberOfLines={1}
-                >
-                  {selectedHotspot.title}
-                </AppText>
-                <AppText style={styles.popoverPrice}>
-                  {`$${selectedHotspot.price}`}
-                </AppText>
-              </View>
-
-              <View
                 style={[
-                  styles.viewPill,
-                  { backgroundColor: colors.primary },
+                  styles.popoverCard,
+                  {
+                    backgroundColor: isDark
+                      ? 'rgba(17, 17, 22, 0.94)'
+                      : 'rgba(255, 255, 255, 0.96)',
+                    borderColor: isDark ? '#C5A880' : '#111116',
+                  },
                 ]}
               >
-                <AppText style={styles.viewPillText}>VIEW →</AppText>
-              </View>
-            </TouchableOpacity>
+                <View style={styles.popoverInfo}>
+                  <AppText
+                    style={[
+                      styles.popoverBrand,
+                      { color: '#C5A880' },
+                    ]}
+                  >
+                    {selectedHotspot.brandName.toUpperCase()}
+                  </AppText>
+                  <AppText
+                    style={[styles.popoverTitle, { color: colors.text }]}
+                    numberOfLines={1}
+                  >
+                    {selectedHotspot.title}
+                  </AppText>
+                  <AppText style={[styles.popoverPrice, { color: colors.text }]}>
+                    {`$${selectedHotspot.price}`}
+                  </AppText>
+                </View>
+
+                <View
+                  style={[
+                    styles.viewPill,
+                    { backgroundColor: isDark ? '#C5A880' : '#111116' },
+                  ]}
+                >
+                  <AppText
+                    style={[
+                      styles.viewPillText,
+                      { color: isDark ? '#111116' : '#FFFFFF' },
+                    ]}
+                  >
+                    VIEW →
+                  </AppText>
+                </View>
+              </TouchableOpacity>
           </View>
         )}
       </View>
@@ -283,9 +290,17 @@ export const ShopTheLookCard: React.FC = () => {
         <TouchableOpacity
           activeOpacity={0.88}
           onPress={handleAddBundleToBag}
-          style={[styles.addBundleBtn, { backgroundColor: colors.primary }]}
+          style={[
+            styles.addBundleBtn,
+            { backgroundColor: isDark ? '#C5A880' : '#111116' },
+          ]}
         >
-          <AppText style={styles.addBundleBtnText}>
+          <AppText
+            style={[
+              styles.addBundleBtnText,
+              { color: isDark ? '#111116' : '#FFFFFF' },
+            ]}
+          >
             {`SHOP FULL LOOK • $${outfit.totalBundlePrice}`}
           </AppText>
         </TouchableOpacity>

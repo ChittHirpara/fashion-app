@@ -1,9 +1,16 @@
-// Shoplon Expo - EntryPoint Tab Architecture (Preserved from Flutter entry_point.dart)
+// Shoplon Expo - EntryPoint Tab Architecture with Spring Animated Tab Icons
 
-import React from 'react';
+import React, { useEffect } from 'react';
+import { View, StyleSheet } from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme } from '../../src/theme';
+import { useTheme, RAW_COLORS } from '../../src/theme';
 import { ShoplonHeader } from '../../src/components/navigation/ShoplonHeader';
 import { useCart } from '../../src/context/CartContext';
 import {
@@ -14,117 +21,170 @@ import {
   ProfileIcon,
 } from '../../src/components/icons/NavIcons';
 
+function AnimatedTabIcon({
+  focused,
+  children,
+  indicatorColor,
+}: {
+  focused: boolean;
+  children: React.ReactNode;
+  indicatorColor: string;
+}) {
+  const scale = useSharedValue(focused ? 1.08 : 1);
+  const dotOpacity = useSharedValue(focused ? 1 : 0);
+
+  useEffect(() => {
+    scale.value = withSpring(focused ? 1.08 : 1, { damping: 14, stiffness: 260 });
+    dotOpacity.value = withTiming(focused ? 1 : 0, { duration: 180 });
+  }, [focused]);
+
+  const iconStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const dotStyle = useAnimatedStyle(() => ({
+    opacity: dotOpacity.value,
+  }));
+
+  return (
+    <View style={tabStyles.iconWrap}>
+      <Animated.View style={[tabStyles.activeBar, { backgroundColor: indicatorColor }, dotStyle]} />
+      <Animated.View style={iconStyle}>{children}</Animated.View>
+    </View>
+  );
+}
+
 export default function TabLayout() {
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const { totalItems } = useCart();
 
-  // Background matching Flutter entry_point.dart (light: Colors.white, dark: Color(0xFF101015))
   const tabBackgroundColor = isDark ? '#101015' : '#FFFFFF';
-  const unselectedIconColor = isDark ? 'rgba(255, 255, 255, 0.35)' : '#16161E';
-  const selectedColor = colors.primary; // #7B61FF
+  const unselectedIconColor = isDark ? 'rgba(255, 255, 255, 0.38)' : '#6C6C75';
+  const selectedColor = isDark ? RAW_COLORS.champagne : '#111116';
 
   return (
     <Tabs
       screenOptions={{
         header: () => <ShoplonHeader />,
         tabBarActiveTintColor: selectedColor,
-        tabBarInactiveTintColor: 'transparent', // Flutter unselectedItemColor: Colors.transparent
+        tabBarInactiveTintColor: unselectedIconColor,
         tabBarStyle: {
           backgroundColor: tabBackgroundColor,
           borderTopWidth: 0.5,
-          borderTopColor: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)',
-          height: 60 + insets.bottom,
-          paddingTop: 8,
+          borderTopColor: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(17, 17, 22, 0.08)',
+          height: 62 + insets.bottom,
+          paddingTop: 6,
           paddingBottom: insets.bottom > 0 ? insets.bottom : 8,
           elevation: 0,
           shadowOpacity: 0,
         },
         tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '600',
-          letterSpacing: 0.3,
+          fontSize: 10,
+          fontWeight: '700',
+          letterSpacing: 0.7,
+          textTransform: 'uppercase',
           fontFamily: 'PlusJakartaDisplay-Medium',
         },
       }}
     >
-      {/* 1. Shop (Home Feed) */}
       <Tabs.Screen
         name="index"
         options={{
           title: 'Shop',
           tabBarIcon: ({ focused }) => (
-            <ShopIcon
-              size={24}
-              color={focused ? selectedColor : unselectedIconColor}
-            />
+            <AnimatedTabIcon focused={focused} indicatorColor={selectedColor}>
+              <ShopIcon
+                size={22}
+                color={focused ? selectedColor : unselectedIconColor}
+              />
+            </AnimatedTabIcon>
           ),
         }}
       />
 
-      {/* 2. Discover (Categories & Accordion) */}
       <Tabs.Screen
         name="discover"
         options={{
           title: 'Discover',
           tabBarIcon: ({ focused }) => (
-            <CategoryIcon
-              size={24}
-              color={focused ? selectedColor : unselectedIconColor}
-            />
+            <AnimatedTabIcon focused={focused} indicatorColor={selectedColor}>
+              <CategoryIcon
+                size={22}
+                color={focused ? selectedColor : unselectedIconColor}
+              />
+            </AnimatedTabIcon>
           ),
         }}
       />
 
-      {/* 3. Bookmark (Wishlist) */}
       <Tabs.Screen
         name="bookmark"
         options={{
-          title: 'Bookmark',
+          title: 'Saved',
           tabBarIcon: ({ focused }) => (
-            <BookmarkIcon
-              size={24}
-              color={focused ? selectedColor : unselectedIconColor}
-            />
+            <AnimatedTabIcon focused={focused} indicatorColor={selectedColor}>
+              <BookmarkIcon
+                size={22}
+                color={focused ? selectedColor : unselectedIconColor}
+              />
+            </AnimatedTabIcon>
           ),
         }}
       />
 
-      {/* 4. Cart (Shopping Bag) */}
       <Tabs.Screen
         name="cart"
         options={{
-          title: 'Cart',
+          title: 'Bag',
           tabBarBadge: totalItems > 0 ? totalItems : undefined,
           tabBarBadgeStyle: {
-            backgroundColor: selectedColor,
-            color: '#FFFFFF',
-            fontSize: 10,
+            backgroundColor: isDark ? RAW_COLORS.champagne : colors.primary,
+            color: isDark ? '#111116' : '#FFFFFF',
+            fontSize: 9.5,
             lineHeight: 14,
-            fontWeight: '700',
+            fontWeight: '800',
           },
           tabBarIcon: ({ focused }) => (
-            <BagIcon
-              size={24}
-              color={focused ? selectedColor : unselectedIconColor}
-            />
+            <AnimatedTabIcon focused={focused} indicatorColor={selectedColor}>
+              <BagIcon
+                size={22}
+                color={focused ? selectedColor : unselectedIconColor}
+              />
+            </AnimatedTabIcon>
           ),
         }}
       />
 
-      {/* 5. Profile */}
       <Tabs.Screen
         name="profile"
         options={{
-          title: 'Profile',
+          title: 'Atelier',
           tabBarIcon: ({ focused }) => (
-            <ProfileIcon
-              size={24}
-              color={focused ? selectedColor : unselectedIconColor}
-            />
+            <AnimatedTabIcon focused={focused} indicatorColor={selectedColor}>
+              <ProfileIcon
+                size={22}
+                color={focused ? selectedColor : unselectedIconColor}
+              />
+            </AnimatedTabIcon>
           ),
         }}
       />
     </Tabs>
   );
 }
+
+const tabStyles = StyleSheet.create({
+  iconWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  activeBar: {
+    position: 'absolute',
+    top: -7,
+    width: 18,
+    height: 2,
+    borderRadius: 1,
+  },
+});

@@ -252,8 +252,8 @@ export default function OnSaleScreen() {
           <View style={styles.heroOverlay} />
 
           <View style={styles.heroContent}>
-            <View style={styles.exclusivePill}>
-              <AppText style={styles.exclusiveText}>PRIVATE ATELIER SALE</AppText>
+            <View style={[styles.exclusivePill, { backgroundColor: '#111116', borderWidth: 0.5, borderColor: '#C5A880' }]}>
+              <AppText style={[styles.exclusiveText, { color: '#F5EFE6' }]}>PRIVATE ATELIER ARCHIVE</AppText>
             </View>
             <AppText style={styles.heroHeadline}>
               {activeCategory === 'new-in'
@@ -286,12 +286,16 @@ export default function OnSaleScreen() {
                   style={[
                     styles.tabPill,
                     {
-                      backgroundColor: isActive ? colors.primary : 'transparent',
+                      backgroundColor: isActive
+                        ? isDark
+                          ? '#C5A880'
+                          : '#111116'
+                        : 'transparent',
                       borderColor: isActive
                         ? 'transparent'
                         : isDark
                         ? 'rgba(255, 255, 255, 0.15)'
-                        : '#E4E4E8',
+                        : 'rgba(17, 17, 22, 0.15)',
                     },
                   ]}
                 >
@@ -300,10 +304,12 @@ export default function OnSaleScreen() {
                       styles.tabText,
                       {
                         color: isActive
-                          ? '#FFFFFF'
+                          ? isDark
+                            ? '#111116'
+                            : '#FFFFFF'
                           : isDark
                           ? '#E8E8E9'
-                          : '#16161E',
+                          : '#111116',
                       },
                     ]}
                   >

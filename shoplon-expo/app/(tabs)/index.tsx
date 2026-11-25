@@ -23,6 +23,7 @@ import {
   BrandStoriesBar,
   EditorialLookbookCard,
   BrandTrustBar,
+  EditorialMarquee,
   ShopTheLookCard,
   StudioEditionsSection,
 } from '../../src/components';
@@ -59,7 +60,10 @@ export default function HomeScreen() {
       ]}
       showsVerticalScrollIndicator={false}
     >
-      {/* 1. Featured Luxury Boutiques & Brand Stories */}
+      {/* 0. Infinite Runway Editorial Ticker */}
+      <EditorialMarquee />
+
+      {/* 1. Featured Luxury Boutiques & Interactive Stories */}
       <Animated.View
         entering={FadeInDown.delay(50).duration(500)}
         style={styles.brandStoriesSection}
@@ -71,7 +75,7 @@ export default function HomeScreen() {
               { color: isDark ? 'rgba(255, 255, 255, 0.5)' : '#8A8A93' },
             ]}
           >
-            FEATURED BOUTIQUES
+            FEATURED BOUTIQUES • TAP TO EXPLORE
           </AppText>
         </View>
         <BrandStoriesBar />
@@ -88,7 +92,7 @@ export default function HomeScreen() {
 
         <View style={styles.categoryHeaderWrapper}>
           <AppText style={[styles.sectionHeading, { color: colors.text }]}>
-            Categories
+            DEPARTMENTS
           </AppText>
         </View>
 

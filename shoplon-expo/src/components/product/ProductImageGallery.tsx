@@ -20,7 +20,7 @@ interface ProductImageGalleryProps {
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const IMAGE_WIDTH = SCREEN_WIDTH * 0.9;
-const IMAGE_HEIGHT = SCREEN_WIDTH;
+const IMAGE_HEIGHT = Math.round(SCREEN_WIDTH * 1.15);
 
 export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({ images }) => {
   const { colors, isDark } = useTheme();
@@ -35,7 +35,7 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({ images
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}

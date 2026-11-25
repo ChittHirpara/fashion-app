@@ -28,6 +28,7 @@ export * from './home/CategoriesBar';
 export * from './branding/BrandStoriesBar';
 export * from './branding/EditorialLookbookCard';
 export * from './branding/BrandTrustBar';
+export * from './branding/EditorialMarquee';
 
 // Phase 5 Product Components
 export * from './product/ProductCard';

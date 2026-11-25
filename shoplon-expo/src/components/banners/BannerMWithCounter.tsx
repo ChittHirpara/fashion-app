@@ -72,7 +72,7 @@ export const BannerMWithCounter: React.FC<BannerMWithCounterProps> = ({
   const pad = (n: number) => n.toString().padStart(2, '0');
 
   return (
-    <BannerM image={image} onPress={onPress}>
+    <BannerM image={image} height={240} onPress={onPress}>
       <View style={styles.centerContainer}>
         {/* Pulsing Live Beacon Pill */}
         <View style={styles.liveBadgeRow}>
@@ -174,14 +174,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   blurBox: {
-    width: 46,
-    height: 46,
-    borderRadius: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    width: 48,
+    height: 48,
+    borderRadius: 3,
+    backgroundColor: 'rgba(17, 17, 22, 0.74)',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.35)',
+    borderWidth: 0.75,
+    borderColor: 'rgba(197, 168, 128, 0.48)',
   },
   counterText: {
     fontSize: 18,

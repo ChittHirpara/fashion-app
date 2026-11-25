@@ -75,27 +75,58 @@ export default function ProductDetailsScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      {/* Floating Header */}
-      <View style={[styles.floatingHeader, { paddingTop: insets.top + 8 }]}>
+      {/* Floating Transparent Runway Header Overlay */}
+      <View
+        style={[
+          styles.floatingHeader,
+          { paddingTop: Math.max(insets.top, 12) + 4 },
+        ]}
+        pointerEvents="box-none"
+      >
         <TouchableOpacity
-          activeOpacity={0.7}
+          activeOpacity={0.8}
           onPress={() => router.back()}
-          style={[styles.circleBtn, { backgroundColor: colors.surface }]}
+          style={[
+            styles.circleBtn,
+            {
+              backgroundColor: isDark
+                ? 'rgba(17, 17, 22, 0.78)'
+                : 'rgba(255, 255, 255, 0.9)',
+            },
+          ]}
         >
           <AppText style={{ fontSize: 18, color: colors.text }}>←</AppText>
         </TouchableOpacity>
 
-        <AppText
-          style={[styles.headerTitle, { color: colors.text }]}
-          numberOfLines={1}
+        <View
+          style={[
+            styles.floatingBrandPill,
+            {
+              backgroundColor: isDark
+                ? 'rgba(17, 17, 22, 0.78)'
+                : 'rgba(255, 255, 255, 0.9)',
+            },
+          ]}
         >
-          {product.brandName.toUpperCase()}
-        </AppText>
+          <AppText
+            style={[styles.headerTitle, { color: colors.text }]}
+            numberOfLines={1}
+          >
+            {product.brandName.toUpperCase()}
+          </AppText>
+        </View>
 
         <TouchableOpacity
-          activeOpacity={0.7}
+          activeOpacity={0.8}
           onPress={() => toggleBookmark(product)}
-          style={[styles.circleBtn, { backgroundColor: colors.surface }]}
+          style={[
+            styles.circleBtn,
+            {
+              backgroundColor: isDark
+                ? 'rgba(17, 17, 22, 0.78)'
+                : 'rgba(255, 255, 255, 0.9)',
+            },
+          ]}
         >
           <BookmarkToggleIcon
             isBookmarked={bookmarked}
@@ -107,7 +138,10 @@ export default function ProductDetailsScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: insets.bottom + 84 }}
+        contentContainerStyle={{
+          paddingTop: insets.top + 4,
+          paddingBottom: insets.bottom + 84,
+        }}
       >
         {/* 1. Product Images Gallery (1:1 with peek) */}
         <ProductImageGallery images={galleryImages} />
@@ -184,7 +218,7 @@ export default function ProductDetailsScreen() {
           </AppText>
         </View>
 
-        <View style={{ height: 226, marginBottom: 12 }}>
+        <View style={{ height: 286, marginBottom: 12 }}>
           <ProductCarousel products={DEMO_BEST_SELLERS_PRODUCTS} />
         </View>
       </ScrollView>
@@ -230,12 +264,26 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   floatingHeader: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingBottom: 10,
-    zIndex: 10,
+    zIndex: 20,
+  },
+  floatingBrandPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 16,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.12,
+    shadowRadius: 3,
   },
   circleBtn: {
     width: 38,

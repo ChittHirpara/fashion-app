@@ -31,21 +31,21 @@ export const ProductSection: React.FC<ProductSectionProps> = ({
     <View style={styles.container}>
       <View style={styles.headerRow}>
         <AppText style={[styles.sectionTitle, { color: colors.text }]}>
-          {title}
+          {title.toUpperCase()}
         </AppText>
         {seeAllRoute && (
           <TouchableOpacity
             activeOpacity={0.7}
             onPress={() => router.push(seeAllRoute as any)}
           >
-            <AppText style={[styles.seeAllText, { color: colors.primary }]}>
-              See all
+            <AppText style={[styles.seeAllText, { color: colors.textSecondary }]}>
+              VIEW ALL →
             </AppText>
           </TouchableOpacity>
         )}
       </View>
 
-      <View style={{ height: secondary ? 116 : 224 }}>
+      <View style={{ height: secondary ? 120 : 284 }}>
         <ProductCarousel
           products={products}
           secondary={secondary}
@@ -58,23 +58,24 @@ export const ProductSection: React.FC<ProductSectionProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    marginVertical: 4,
+    marginVertical: 6,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 8,
+    paddingTop: 14,
+    paddingBottom: 10,
   },
   sectionTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    letterSpacing: 0.1,
+    fontSize: 12.5,
+    fontWeight: '800',
+    letterSpacing: 1.2,
   },
   seeAllText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1.0,
   },
 });

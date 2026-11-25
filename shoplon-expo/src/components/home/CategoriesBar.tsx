@@ -15,7 +15,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
-import { useTheme } from '../../theme';
+import { useTheme, RAW_COLORS } from '../../theme';
 import { AppText } from '../AppText';
 import {
   SaleIcon,
@@ -71,8 +71,16 @@ function CategoryPill({
         styles.pillButton,
         animatedStyle,
         {
-          backgroundColor: isActive ? colors.primary : 'transparent',
-          borderColor: isActive ? 'transparent' : colors.borderLight,
+          backgroundColor: isActive
+            ? isDark
+              ? RAW_COLORS.champagne
+              : '#111116'
+            : 'transparent',
+          borderColor: isActive
+            ? 'transparent'
+            : isDark
+            ? 'rgba(255, 255, 255, 0.14)'
+            : 'rgba(17, 17, 22, 0.14)',
           marginLeft: isFirst ? 16 : 8,
           marginRight: isLast ? 16 : 0,
         },
@@ -88,14 +96,16 @@ function CategoryPill({
           styles.pillText,
           {
             color: isActive
-              ? '#FFFFFF'
+              ? isDark
+                ? '#111116'
+                : '#FFFFFF'
               : isDark
               ? '#E8E8E9'
-              : '#16161E',
+              : '#111116',
           },
         ]}
       >
-        {cat.name}
+        {cat.name.toUpperCase()}
       </AppText>
     </AnimatedTouchable>
   );
@@ -117,7 +127,13 @@ export const CategoriesBar: React.FC<CategoriesBarProps> = ({ onSelectCategory }
   };
 
   const renderIcon = (svgIcon?: string, isActive = false) => {
-    const iconColor = isActive ? '#FFFFFF' : isDark ? '#FFFFFF' : '#16161E';
+    const iconColor = isActive
+      ? isDark
+        ? '#111116'
+        : '#FFFFFF'
+      : isDark
+      ? '#FFFFFF'
+      : '#111116';
     switch (svgIcon) {
       case 'sale':
         return <SaleIcon color={iconColor} size={18} />;

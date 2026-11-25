@@ -1,35 +1,48 @@
-// Shoplon Expo - Brand Trust & Guarantees Strip
-// Displays boutique luxury promises (100% Authentic, Express Global Delivery, Curated Designers, 30-Day Returns)
+// Shoplon Expo - Atelier Trust & Boutique Commitments Bar
+// Ultra-minimalist monochrome & champagne gold guarantees strip
 
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
-import { useTheme } from '../../theme';
+import { useTheme, RAW_COLORS } from '../../theme';
 import { AppText } from '../AppText';
 import { BRAND_PILLARS, BrandPillar } from '../../data/products';
 
 export const BrandTrustBar: React.FC = () => {
-  const { colors, isDark } = useTheme();
+  const { isDark } = useTheme();
 
   return (
     <View
       style={[
         styles.container,
         {
-          backgroundColor: isDark ? '#1C1C25' : '#F8F8FA',
-          borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : '#EAEAED',
+          backgroundColor: isDark ? '#16161D' : '#FAF9F7',
+          borderColor: isDark
+            ? 'rgba(255, 255, 255, 0.08)'
+            : 'rgba(17, 17, 22, 0.08)',
         },
       ]}
     >
+      <View style={styles.headerRow}>
+        <View style={[styles.hairline, { backgroundColor: RAW_COLORS.champagne }]} />
+        <AppText style={styles.overline}>ATELIER COMMITMENTS</AppText>
+        <View style={[styles.hairline, { backgroundColor: RAW_COLORS.champagne }]} />
+      </View>
+
       <View style={styles.grid}>
         {BRAND_PILLARS.map((pillar: BrandPillar) => (
           <View key={pillar.id} style={styles.item}>
             <View
               style={[
                 styles.iconBox,
-                { backgroundColor: isDark ? 'rgba(123, 97, 255, 0.18)' : '#F0EEFF' },
+                {
+                  backgroundColor: isDark ? '#1F1F28' : '#FFFFFF',
+                  borderColor: isDark
+                    ? 'rgba(197, 168, 128, 0.35)'
+                    : 'rgba(17, 17, 22, 0.12)',
+                },
               ]}
             >
-              <AppText style={[styles.iconText, { color: colors.primary }]}>
+              <AppText style={[styles.iconText, { color: RAW_COLORS.champagneDark }]}>
                 {pillar.icon}
               </AppText>
             </View>
@@ -38,10 +51,10 @@ export const BrandTrustBar: React.FC = () => {
               <AppText
                 style={[
                   styles.title,
-                  { color: isDark ? '#FFFFFF' : '#16161E' },
+                  { color: isDark ? '#FFFFFF' : '#111116' },
                 ]}
               >
-                {pillar.title}
+                {pillar.title.toUpperCase()}
               </AppText>
               <AppText
                 style={[
@@ -63,11 +76,29 @@ export const BrandTrustBar: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     marginHorizontal: 16,
-    marginVertical: 12,
-    borderRadius: 8,
-    borderWidth: 1,
+    marginVertical: 14,
+    borderRadius: 4,
+    borderWidth: 0.5,
     paddingVertical: 14,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    marginBottom: 10,
+  },
+  hairline: {
+    flex: 1,
+    height: 0.5,
+    opacity: 0.55,
+  },
+  overline: {
+    fontSize: 8.5,
+    fontWeight: '800',
+    letterSpacing: 1.8,
+    color: RAW_COLORS.champagneDark,
   },
   grid: {
     flexDirection: 'row',
@@ -81,27 +112,28 @@ const styles = StyleSheet.create({
     marginVertical: 6,
   },
   iconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 30,
+    height: 30,
+    borderRadius: 2,
+    borderWidth: 0.5,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 8,
+    marginRight: 9,
   },
   iconText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
   },
   textColumn: {
     flex: 1,
   },
   title: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.1,
+    fontSize: 9.5,
+    fontWeight: '800',
+    letterSpacing: 0.6,
   },
   desc: {
-    fontSize: 10,
+    fontSize: 9.5,
     fontWeight: '400',
     marginTop: 1,
   },

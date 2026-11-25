@@ -47,6 +47,13 @@ export const RAW_COLORS = {
 
   // Product Discount Price (from Flutter product_card.dart)
   priceCyan: '#31B0D8',
+
+  // Zara / Atelier Editorial Luxury Accents
+  champagne: '#C5A880',
+  champagneDark: '#9E8158',
+  obsidian: '#111116',
+  alabaster: '#F8F7F4',
+  crimsonSale: '#D9434E',
 } as const;
 
 export interface ThemeColors {
